@@ -1,0 +1,44 @@
+package com.abbassabah.tafsir.domain.model
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ReadingProgressPolicyTest {
+    private val catalog = SurahCatalog { surah ->
+        when (surah) {
+            1 -> 7
+            2 -> 286
+            114 -> 6
+            else -> 10
+        }
+    }
+    private val policy = ReadingProgressPolicy(catalog)
+
+    @Test fun completionAdvancesOnlyOneAyah() {
+        val start = ReadingProgress(AyahId(1, 1))
+        val result = policy.completeCurrent(start)
+        assertTrue(result is CompletionResult.Advanced)
+        assertEquals(AyahId(1, 2), (result as CompletionResult.Advanced).progress.currentAyah)
+        assertEquals(1, result.progress.completedToday)
+    }
+
+    @Test fun lastAyahOfSurahMovesToFirstAyahOfNextSurah() {
+        val result = policy.completeCurrent(ReadingProgress(AyahId(1, 7)))
+        assertEquals(AyahId(2, 1), (result as CompletionResult.Advanced).progress.currentAyah)
+    }
+
+    @Test fun fifthCompletionStopsDailyProgression() {
+        val start = ReadingProgress(AyahId(2, 20), completedToday = 4)
+        val result = policy.completeCurrent(start)
+        assertTrue(result is CompletionResult.DailyGoalReached)
+        assertEquals(AyahId(2, 20), (result as CompletionResult.DailyGoalReached).progress.currentAyah)
+        assertEquals(5, result.progress.completedToday)
+    }
+
+    @Test fun finalAyahCompletesTheJourney() {
+        val result = policy.completeCurrent(ReadingProgress(AyahId(114, 6)))
+        assertTrue(result is CompletionResult.JourneyFinished)
+        assertTrue((result as CompletionResult.JourneyFinished).progress.journeyCompleted)
+    }
+}
