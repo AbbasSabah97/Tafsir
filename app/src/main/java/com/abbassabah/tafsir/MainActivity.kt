@@ -48,7 +48,7 @@ private val Ink = Color(0xFF242B27)
 private fun readableTafsir(raw: String): String {
     var value = raw
         .replace(Regex("(?is)<(script|style)[^>]*>.*?</\\1>"), " ")
-        .replace(Regex("(?i)<br\\s*/?>|</p>|</div>|</li>"), "\\n")
+        .replace(Regex("(?i)<br\\s*/?>|</p>|</div>|</li>"), "\n")
         .replace(Regex("(?i)</?(p|div|span|strong|b|em|i|u|ul|ol|li|h[1-6])[^>]*>"), " ")
     repeat(3) {
         value = Html.fromHtml(value, Html.FROM_HTML_MODE_LEGACY).toString()
@@ -57,8 +57,8 @@ private fun readableTafsir(raw: String): String {
         .replace(Regex("<[^>]{1,200}>"), " ")
         .replace(Regex("&(?:nbsp|amp|quot|lt|gt|#39);", RegexOption.IGNORE_CASE), " ")
         .replace(Regex("[\\t\\u00A0 ]+"), " ")
-        .replace(Regex(" *\\n *"), "\\n")
-        .replace(Regex("\\n{3,}"), "\\n\\n")
+        .replace(Regex(" *\\n *"), "\n")
+        .replace(Regex("\\n{3,}"), "\n\n")
         .trim()
 }
 
@@ -199,7 +199,7 @@ private fun TabariSummaryCard(items: List<TafsirTextEntity>, surah: SurahEntity?
             Text("التفسير المختصر", fontWeight = FontWeight.Bold, fontSize = 19.sp, color = Forest)
             Text("من تفسير الإمام الطبري", color = Color.Gray, fontSize = 12.sp)
             val plain = remember(items) {
-                items.joinToString("\\n\\n") { readableTafsir(it.text) }
+                items.joinToString("\n\n") { readableTafsir(it.text) }
                     .replace(Regex("\\s+"), " ").trim()
             }
             InfoSection(
