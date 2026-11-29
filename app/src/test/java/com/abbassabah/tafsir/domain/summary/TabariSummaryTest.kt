@@ -112,6 +112,25 @@ class TabariSummaryTest {
         assertFalse(summary.contains("صفحة 20"))
     }
 
+
+    @Test fun keepsProphetAndNarrativeSubjectsAfterAn() {
+        val source = "يعني خبراً عن موسى عليه السلام مع فرعون وما جرى بينهما. " +
+            "والمقصود بيان ما جرى بين إبراهيم وقومه."
+        val summary = TabariSummary.summarize(source)
+        assertTrue(summary.contains("موسى"))
+        assertTrue(summary.contains("فرعون"))
+        assertTrue(summary.contains("إبراهيم"))
+    }
+
+    @Test fun removesNarrationIntroducedByRawaa() {
+        val source = "روى زيد بن ثابت: هذا خبر منقول لا يشرح معنى الآية. " +
+            "والمقصود بيان رحمة الله بعباده."
+        val summary = TabariSummary.summarize(source)
+        assertFalse(summary.contains("زيد بن ثابت"))
+        assertFalse(summary.contains("خبر منقول"))
+        assertTrue(summary.contains("رحمة الله"))
+    }
+
     @Test fun blankInputProducesBlankSummary() {
         assertEquals("", TabariSummary.summarize("   "))
     }
