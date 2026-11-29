@@ -132,8 +132,8 @@ private fun TafsirApp() {
 
     Scaffold(containerColor = Paper, bottomBar = {
         NavigationBar(containerColor = Color.White) {
-            val titles = listOf("الرئيسية", "القرآن", "السجل", "الإحصائيات", "الإعدادات", "المفضلة")
-            val icons = listOf(Icons.Default.Home, Icons.Default.MenuBook, Icons.Default.History, Icons.Default.Insights, Icons.Default.Settings, Icons.Default.Bookmarks)
+            val titles = listOf("الرئيسية", "القرآن", "السجل", "الإحصائيات", "الإعدادات")
+            val icons = listOf(Icons.Default.Home, Icons.Default.MenuBook, Icons.Default.History, Icons.Default.Insights, Icons.Default.Settings)
             titles.forEachIndexed { index, title ->
                 NavigationBarItem(selected = selected == index, onClick = { selected = index; if (index == 0) refresh++ }, icon = { Icon(icons[index], contentDescription = title) }, label = { Text(title, fontSize = 10.sp) })
             }
@@ -159,7 +159,7 @@ private fun TafsirApp() {
                     catch (error: Exception) { errorMessage = error.message ?: "تعذر تسجيل الإكمال" }
                 }
             }
-            1 -> QuranBrowserScreen(padding, repository) { s, a ->
+            1 -> QuranBrowserScreen(padding, repository, onOpenFavorites = { selected = 5 }) { s, a ->
                 scope.launch {
                     ayah = repository.browseAyah(s, a)
                     surah = database.tafsirDao().getSurah(s)
@@ -338,7 +338,7 @@ private fun InfoSection(title: String, body: String) {
 }
 
 @Composable
-private fun QuranBrowserScreen(padding: PaddingValues, repository: ReadingRepository, onSelect: (Int, Int) -> Unit) {
+private fun QuranBrowserScreen(padding: PaddingValues, repository: ReadingRepository, onOpenFavorites: () -> Unit, onSelect: (Int, Int) -> Unit) {
     var surahs by remember { mutableStateOf<List<SurahEntity>>(emptyList()) }
     var selectedSurah by remember { mutableStateOf<SurahEntity?>(null) }
     var ayahs by remember { mutableStateOf<List<AyahEntity>>(emptyList()) }
@@ -347,6 +347,11 @@ private fun QuranBrowserScreen(padding: PaddingValues, repository: ReadingReposi
         if (selectedSurah == null) {
             Text("القرآن الكريم", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Forest)
             Text("اختر السورة التي تريد قراءتها", color = Color.Gray, fontSize = 14.sp)
+            TextButton(onClick = onOpenFavorites, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Default.Bookmarks, contentDescription = null, tint = Forest)
+                Spacer(Modifier.width(6.dp))
+                Text("الآيات المفضلة")
+            }
             Spacer(Modifier.height(12.dp))
             if (surahs.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("جارٍ تحميل فهرس السور…", color = Color.Gray) }
