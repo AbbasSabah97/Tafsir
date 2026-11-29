@@ -136,7 +136,14 @@ private fun TafsirApp() {
         }
     }) { padding ->
         when (selected) {
-            0 -> HomeScreen(padding, ayah, surah, tafsir, progress, isGuidedAyah, importMessage, errorMessage, isFavorite, onToggleFavorite = {\n                scope.launch {\n                    val current = ayah ?: return@launch\n                    if (isFavorite) repository.removeFavorite(current.surahNumber, current.ayahNumber)\n                    else repository.addFavorite(current.surahNumber, current.ayahNumber)\n                    isFavorite = !isFavorite\n                }\n            }, onRestartJourney = {
+            0 -> HomeScreen(padding, ayah, surah, tafsir, progress, isGuidedAyah, importMessage, errorMessage, isFavorite, onToggleFavorite = {
+                scope.launch {
+                    val current = ayah ?: return@launch
+                    if (isFavorite) repository.removeFavorite(current.surahNumber, current.ayahNumber)
+                    else repository.addFavorite(current.surahNumber, current.ayahNumber)
+                    isFavorite = !isFavorite
+                }
+            }, onRestartJourney = {
                 scope.launch { if (repository.restartJourney()) refresh++ }
             }) {
                 scope.launch {
@@ -153,6 +160,7 @@ private fun TafsirApp() {
                     ayah = repository.browseAyah(s, a)
                     surah = database.tafsirDao().getSurah(s)
                     tafsir = repository.tafsir(s, a)
+                    isFavorite = repository.isFavorite(s, a)
                     isGuidedAyah = progress?.let { it.currentSurah == s && it.currentAyah == a } == true
                     selected = 0
                 }
@@ -537,6 +545,7 @@ private fun StatCard(label: String, value: String) {
 
 @Composable
 private fun FavoritesScreen(padding: PaddingValues, repository: ReadingRepository, onSelect: (Int, Int) -> Unit) {
+    val scope = rememberCoroutineScope()
     var favorites by remember { mutableStateOf(emptyList<FavoriteEntity>()) }
     var ayahTexts by remember { mutableStateOf<Map<Pair<Int, Int>, String>>(emptyMap()) }
     var surahNames by remember { mutableStateOf<Map<Int, String>>(emptyMap()) }
@@ -564,7 +573,7 @@ private fun FavoritesScreen(padding: PaddingValues, repository: ReadingRepositor
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 TextButton(onClick = { onSelect(item.surahNumber, item.ayahNumber) }) { Text("عرض الآية") }
                                 TextButton(onClick = {
-                                    kotlinx.coroutines.MainScope().launch {
+                                    scope.launch {
                                         repository.removeFavorite(item.surahNumber, item.ayahNumber)
                                         reload()
                                     }
