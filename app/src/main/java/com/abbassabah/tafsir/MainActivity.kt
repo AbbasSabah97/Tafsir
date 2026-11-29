@@ -67,9 +67,9 @@ private fun HomeScreen(padding: PaddingValues, completed: Boolean, onComplete: (
             Column(Modifier.fillMaxWidth().padding(22.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("آيتك الحالية", color = Color(0xFFDCE8DF))
                 Text("سورة الفاتحة · الآية ١", color = Color.White, fontWeight = FontWeight.SemiBold)
-                Text("بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ", color = Color.White, fontSize = 25.sp, textAlign = TextAlign.Center, lineHeight = 42.sp)
-                Text("نموذج واجهة — يلزم ربط النص بمصحف موثق قبل الإصدار", color = Color(0xFFDCE8DF), fontSize = 10.sp, textAlign = TextAlign.Center)
-                Button(onClick = { /* Reader screen is added in the next implementation milestone. */ }, colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Ink)) { Text("قراءة التفسير") }
+                Text("نص المصحف وتفسير الطبري سيظهران هنا بعد استيراد النسخ الموثقة.", color = Color.White, fontSize = 18.sp, textAlign = TextAlign.Center, lineHeight = 32.sp)
+                Text("المحتوى الديني لم يُدمج بعد؛ لن نعرض نصاً غير موثق.", color = Color(0xFFDCE8DF), fontSize = 10.sp, textAlign = TextAlign.Center)
+                Button(onClick = { /* Enabled when the verified Tabari text is imported. */ }, enabled = false, colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Ink)) { Text("قراءة تفسير الطبري") }
             }
         }
         Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
