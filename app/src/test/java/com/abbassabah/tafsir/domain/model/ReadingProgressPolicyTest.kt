@@ -33,7 +33,14 @@ class ReadingProgressPolicyTest {
         val start = ReadingProgress(AyahId(2, 20), completedToday = 4)
         val result = policy.completeCurrent(start)
         assertTrue(result is CompletionResult.DailyGoalReached)
-        assertEquals(AyahId(2, 20), (result as CompletionResult.DailyGoalReached).progress.currentAyah)
+        assertEquals(AyahId(2, 21), (result as CompletionResult.DailyGoalReached).progress.currentAyah)
+        assertEquals(5, result.progress.completedToday)
+    }
+
+    @Test fun fifthCompletionAtSurahBoundaryPreparesNextSurahForTomorrow() {
+        val result = policy.completeCurrent(ReadingProgress(AyahId(1, 7), completedToday = 4))
+        assertTrue(result is CompletionResult.DailyGoalReached)
+        assertEquals(AyahId(2, 1), (result as CompletionResult.DailyGoalReached).progress.currentAyah)
         assertEquals(5, result.progress.completedToday)
     }
 
