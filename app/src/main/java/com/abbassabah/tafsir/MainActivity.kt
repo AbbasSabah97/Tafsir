@@ -31,6 +31,7 @@ import com.abbassabah.tafsir.data.local.entity.AyahEntity
 import com.abbassabah.tafsir.data.local.entity.SurahEntity
 import com.abbassabah.tafsir.data.local.entity.TafsirTextEntity
 import com.abbassabah.tafsir.data.local.entity.ReadingProgressEntity
+import com.abbassabah.tafsir.data.local.entity.CompletedAyahEntity
 import com.abbassabah.tafsir.data.repository.ReadingRepository
 import com.abbassabah.tafsir.prayer.PrayerCalculator
 import com.abbassabah.tafsir.prayer.PrayerSettings
@@ -338,7 +339,7 @@ private fun SimpleScreen(padding: PaddingValues, title: String, description: Str
 
 @Composable
 private fun HistoryScreen(padding: PaddingValues, repository: ReadingRepository) {
-    var records by remember { mutableStateOf(emptyList<ReadingProgressEntity>()) }
+    var records by remember { mutableStateOf(emptyList<CompletedAyahEntity>()) }
     var surahs by remember { mutableStateOf(emptyList<SurahEntity>()) }
     LaunchedEffect(Unit) {
         records = repository.history()
