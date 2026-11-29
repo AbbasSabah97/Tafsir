@@ -87,6 +87,22 @@ class TabariSummaryTest {
         assertTrue(summary.contains("رحمة الله"))
     }
 
+    @Test fun removesUnfamiliarNarratorNamesAfterAn() {
+        val source = "ورد في الخبر عن زيد بن ثابت عن رجل من أهل المدينة. " +
+            "والمقصود بيان رحمة الله بعباده."
+        val summary = TabariSummary.summarize(source)
+        assertFalse(summary.contains("زيد بن ثابت"))
+        assertFalse(summary.contains("رجل من أهل المدينة"))
+        assertTrue(summary.contains("رحمة الله"))
+    }
+
+    @Test fun keepsExplanatoryPhraseAfterAnWhenItIsNotAnIsnad() {
+        val source = "والمراد عن معنى الآية بيان التوحيد وإخلاص العبادة لله تعالى."
+        val summary = TabariSummary.summarize(source)
+        assertTrue(summary.contains("معنى الآية"))
+        assertTrue(summary.contains("التوحيد"))
+    }
+
     @Test fun removesEditorialFootnotesFromHtml() {
         val source = "<p>يعني بذلك توحيد الله وإفراده بالعبادة.</p>" +
             "<div class='foot-notes'>قال المحقق: راجع الجزء الأول، صفحة 20.</div>"
