@@ -21,7 +21,7 @@ object ContentImporter {
         val currentSource = dao.getTafsirSource(TafsirCatalog.TABARI_SOURCE_ID)
         val currentAyahCount = dao.countAyahs()
         val currentTabariCount = dao.countTabariEntries()
-        if (currentSurahs.size == 114 && currentAyahCount == 6236 && currentTabariCount >= 5000 && currentSource != null) {
+        if (currentSurahs.size == 114 && currentAyahCount == 6236 && currentTabariCount == 6236 && currentSource != null) {
             return ImportResult.AlreadyImported
         }
 
@@ -38,7 +38,10 @@ object ContentImporter {
 
         require(surahArray.length() == 114) { "Quran source must contain 114 surahs." }
         require(ayahArray.length() == 6236) { "Quran source must contain exactly 6,236 ayahs." }
-        require(tafsirArray.length() >= 5000) { "Tabari source coverage is incomplete." }
+        require(tafsirMeta.getInt("bookId") == 4) { "Only the verified Tabari book (Quranpedia book 4) is accepted." }
+        require(tafsirArray.length() == 6236) {
+            "Tabari coverage must map all 6,236 Quran ayahs; got ${tafsirArray.length()}."
+        }
 
         val surahs = (0 until surahArray.length()).map { index ->
             val item = surahArray.getJSONObject(index)
@@ -57,7 +60,7 @@ object ContentImporter {
                 textArabic = item.getString("text")
             )
         }
-        val tafsirTexts = (0 until tafsirArray.length()).map { index ->
+        val seenTafsirReferences = HashSet<Pair<Int, Int>>()\n        val tafsirTexts = (0 until tafsirArray.length()).map { index ->
             val item = tafsirArray.getJSONObject(index)
             TafsirTextEntity(
                 sourceId = TafsirCatalog.TABARI_SOURCE_ID,
@@ -66,6 +69,10 @@ object ContentImporter {
                 text = item.getString("text"),
                 edition = "Quranpedia dump ${tafsirMeta.getString("version")} · book ${tafsirMeta.getInt("bookId")}"
             )
+        }
+
+        require(seenTafsirReferences.size == 6236) {
+            "Tabari mapping coverage is incomplete: ${seenTafsirReferences.size}/6236."
         }
 
         database.withTransaction {
