@@ -97,7 +97,7 @@ object TabariSummary {
 
         if (narratorAfterAn.containsMatchIn(text) || genericNarratorAfterAn.containsMatchIn(text)) return null
         text = Regex("^(?:و)?قال\\s+(?:أبو جعفر|ابن جرير)\\s*[:：،]\\s*").replace(text, "")
-        val namedNarrator = Regex("^(?:و)?(?:قال|ذكر|روي|رُوي|روى)\\s+(?!(?:الله|تعالى|في|إن|أن|معنى|تأويل|ذلك|هذا)\\b)(?:(?:ابن|أبو|أبي|أم|عبد)\\s+)?[\\u0621-\\u064A]{2,}(?:\\s+[\\u0621-\\u064A]{2,}){0,3}\\s*[:：،]")
+        val namedNarrator = Regex("""^(?:و)?(?:قال|ذكر|روي|رُوي|روى)\s+(?!(?:الله|تعالى|في|إن|أن|معنى|تأويل|ذلك|هذا)(?=\s|$|[،؛:]))(?:(?:ابن|أبو|أبي|أم|عبد)\s+)?[\u0621-\u064A]{2,}(?:\s+[\u0621-\u064A]{2,}){0,3}\s*[:：،]""")
         if (namedNarrator.containsMatchIn(text)) return null
         return text.takeIf { it.isNotBlank() }
     }
@@ -108,3 +108,12 @@ object TabariSummary {
     fun wordCount(text: String): Int =
         text.trim().split(whitespace).count { it.isNotBlank() }
 }
+
+    @Test fun removesNarratorNameFromSameSentenceAsAnExplanation() {
+        val source = "ورد في الخبر عن زيد بن ثابت: والمقصود بيان معنى الآية على وجهها. " +
+            "والمقصود بيان رحمة الله بعباده."
+        val summary = TabariSummary.summarize(source)
+        assertFalse(summary.contains("زيد بن ثابت"))
+        assertFalse(summary.contains("ورد في الخبر"))
+        assertTrue(summary.contains("رحمة الله"))
+    }
