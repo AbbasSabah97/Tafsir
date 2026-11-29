@@ -267,29 +267,44 @@ private fun HomeScreen(
 
 @Composable
 private fun TabariSummaryCard(items: List<TafsirTextEntity>, surah: SurahEntity?) {
+    val sourceText = remember(items) { items.joinToString("\\n\\n") { readableTafsir(it.text) } }
+    val summary = remember(sourceText) {
+        com.abbassabah.tafsir.domain.summary.TabariSummary.summarize(sourceText)
+    }
+    val hasExplicitAsbabMarker = remember(sourceText) {
+        listOf("سبب نزول هذه الآية", "سبب نزول الآية", "نزلت هذه الآية", "أنزلت هذه الآية")
+            .any(sourceText::contains)
+    }
     Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
         Column(
             Modifier.fillMaxWidth().padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("ملخص تفسير الطبري", fontWeight = FontWeight.Bold, fontSize = 19.sp, color = Forest)
-            Text("خلاصة محلية من الجمل التفسيرية في نص الطبري، مع استبعاد صيغ الإسناد وعبارات النقل المعروفة.", color = Color.Gray, fontSize = 12.sp)
-            val summary = remember(items) {
-                com.abbassabah.tafsir.domain.summary.TabariSummary.summarize(
-                    items.joinToString("\n\n") { readableTafsir(it.text) }
-                )
+            Text("تفسير الآية من جامع البيان للطبري", fontWeight = FontWeight.Bold, fontSize = 19.sp, color = Forest)
+            Text(
+                "سورة ${surah?.nameArabic ?: "—"} · ${revelationLabel(surah?.revelationType ?: "unknown")} · ${surah?.ayahCount ?: "—"} آية",
+                color = Color.Gray, fontSize = 12.sp
+            )
+            if (surah?.number != 9) {
+                Text("بسم الله الرحمن الرحيم", color = Gold, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
             }
-            if (summary.isBlank()) {
-                Text("لا يتوفر في النص المستورد مقطع تفسيري مناسب للتلخيص بعد استبعاد أسانيد الروايات.", color = Ink, fontSize = 14.sp)
-            } else {
-                Text(summary, color = Ink, fontSize = 15.sp, lineHeight = 29.sp, textAlign = TextAlign.Right)
-                Text("عدد الكلمات: ${com.abbassabah.tafsir.domain.summary.TabariSummary.wordCount(summary)} / 500",
+            InfoSection("سبب النزول", if (hasExplicitAsbabMarker)
+                "ورد في نص الطبري تصريح بذكر سبب نزول، لكن لم يُتحقق من الرواية هنا بمصدر حديثي مستقل؛ لذلك لا تُعرض بوصفها سبباً ثابتاً."
+            else "لم يظهر في المقطع المستورد تصريح واضح بسبب نزول هذه الآية. وهذا لا يثبت عدم وجود سبب نزول في مصادر أخرى.")
+            InfoSection("مكان النزول", "تصنيف السورة: ${revelationLabel(surah?.revelationType ?: "unknown")}. هذا تصنيف على مستوى السورة، ولا يثبت وحده مكان نزول هذه الآية بعينها.")
+            InfoSection("المعنى والتفسير", if (summary.isBlank())
+                "لم يُستخرج نص تفسيري آمن بعد تنقية صيغ النقل؛ راجع نص المصدر قبل اعتماد معنى للآية."
+            else summary)
+            if (summary.isNotBlank()) {
+                Text("عدد كلمات الخلاصة: ${com.abbassabah.tafsir.domain.summary.TabariSummary.wordCount(summary)} / 500",
                     color = Color.Gray, fontSize = 11.sp)
             }
-            Text("مكان نزول السورة: " + revelationLabel(surah?.revelationType ?: "unknown"),
-                color = Color.Gray, fontSize = 11.sp)
-            Text("هذه خلاصة انتقائية وليست إعادة صياغة علمية كاملة؛ قد لا يظهر ملخص إذا لم يعثر التطبيق على جمل تفسيرية واضحة.",
-                color = Color.Gray, fontSize = 11.sp)
+            InfoSection("المقصد والرسالة", "لا تُضاف خلاصة مقاصدية مستقلة ما لم تكن مستندة بوضوح إلى نص الطبري؛ تجنباً لنسبة استنتاج غير موثق إليه.")
+            InfoSection("السياق القرآني", "لم يُتحقق آلياً من صلة هذه الآية بما قبلها أو بعدها في هذه النسخة؛ لا تُعرض علاقة سياقية على أنها ثابتة دون مراجعة.")
+            Text(
+                "المصدر: تفسير الطبري، نسخة Quranpedia book 4. الخلاصة استخراجية محافظة وليست إعادة صياغة علمية مكتملة، وسبب النزول والسياق يحتاجان مراجعة مستقلة.",
+                color = Color.Gray, fontSize = 11.sp
+            )
         }
     }
 }
