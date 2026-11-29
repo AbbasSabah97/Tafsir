@@ -21,20 +21,20 @@ object TabariSummary {
     fun summarize(source: String, maxWords: Int = MAX_WORDS): String {
         require(maxWords in 1..MAX_WORDS) { "Summary limit must be between 1 and 500 words." }
         val normalized = source
-            .replace(Regex("(?is)<div[^>]*class=[\\\\\"'][^\\\\\"']*foot-notes[^\\\\\"']*[\\\\\"'][^>]*>.*?</div>"), " ")
-            .replace(Regex("(?is)<(script|style)[^>]*>.*?</\\\\1>"), " ")
-            .replace(Regex("(?i)<br\\\\s*/?>|</p>|</div>|</li>"), "\\n")
-            .replace(Regex("<[^>]*>"), " ")
+            .replace(Regex("""(?is)<div[^>]*class=["'][^"']*foot-notes[^"']*["'][^>]*>.*?</div>"""), " ")
+            .replace(Regex("""(?is)<(script|style)[^>]*>.*?</\1>"""), " ")
+            .replace(Regex("""(?i)<br\s*/?>|</p>|</div>|</li>"""), "\n")
+            .replace(Regex("""<[^>]*>"""), " ")
             .replace(Regex("&nbsp;|&#160;", RegexOption.IGNORE_CASE), " ")
-            .replace(Regex("(?m)^\\\\s*[٠-٩0-9]+\\\\s*[-–—].*$"), " ")
-            .replace(Regex("[\\\\t\\\\u00A0 ]+"), " ").trim()
+            .replace(Regex("""(?m)^\s*[٠-٩0-9]+\s*[-–—].*$"""), " ")
+            .replace(Regex("""[\t\u00A0 ]+"""), " ").trim()
         if (normalized.isBlank()) return ""
 
         val candidates = normalized.split(sentenceSplit)
             .mapNotNull(::cleanTransmission)
             .map(::normalizeSentence)
             .filter { it.length >= 24 }
-            .distinctBy { it.replace(Regex("[\\\\p{Punct}،؛؟\\\\s]"), "") }
+            .distinctBy { it.replace(Regex("""[\p{Punct}،؛؟\s]"""), "") }
         if (candidates.isEmpty()) return ""
 
         val scored = candidates.mapIndexed { index, sentence ->
