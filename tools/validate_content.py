@@ -64,6 +64,10 @@ def validate_tafsir(path):
             errors.append(f"missing edition/source metadata at {key}")
         if not (isinstance(key[0], int) and 1 <= key[0] <= 114 and isinstance(key[1], int) and 1 <= key[1] <= AYAH_COUNTS[key[0]-1]):
             errors.append(f"invalid ayah mapping {key}")
+    expected = {(s, a) for s, count in enumerate(AYAH_COUNTS, 1) for a in range(1, count + 1)}
+    actual = set(seen)
+    errors += [f"missing Tabari mapping {key}" for key in sorted(expected - actual)]
+    errors += [f"unexpected Tabari mapping {key}" for key in sorted(actual - expected)]
     errors += [f"duplicate Tabari mapping {key} ({n} rows)" for key, n in seen.items() if n > 1]
     return len(rows), errors
 
