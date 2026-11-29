@@ -1,0 +1,95 @@
+package com.abbassabah.tafsir.data.local
+
+import android.content.Context
+import androidx.room.withTransaction
+import com.abbassabah.tafsir.data.TafsirCatalog
+import com.abbassabah.tafsir.data.local.entity.AyahEntity
+import com.abbassabah.tafsir.data.local.entity.SurahEntity
+import com.abbassabah.tafsir.data.local.entity.TafsirSourceEntity
+import com.abbassabah.tafsir.data.local.entity.TafsirTextEntity
+import org.json.JSONObject
+import java.io.InputStreamReader
+
+/**
+ * Imports bundled, checksum-audited content once. Quran text is inserted exactly
+ * as received from Tanzil; the importer does not normalize or rewrite it.
+ */
+object ContentImporter {
+    suspend fun importIfNeeded(context: Context, database: TafsirDatabase): ImportResult {
+        val dao = database.tafsirDao()
+        val currentSurahs = dao.getSurahs()
+        val currentSource = dao.getTafsirSource(TafsirCatalog.TABARI_SOURCE_ID)
+        if (currentSurahs.size == 114 && currentSource != null) {
+            return ImportResult.AlreadyImported
+        }
+
+        val quran = context.assets.open("content/quran.json").use { input ->
+            JSONObject(InputStreamReader(input, Charsets.UTF_8).readText())
+        }
+        val tabari = context.assets.open("content/tabari.json").use { input ->
+            JSONObject(InputStreamReader(input, Charsets.UTF_8).readText())
+        }
+        val surahArray = quran.getJSONArray("surahs")
+        val ayahArray = quran.getJSONArray("ayahs")
+        val tafsirMeta = tabari.getJSONObject("metadata")
+        val tafsirArray = tabari.getJSONArray("entries")
+
+        require(surahArray.length() == 114) { "Quran source must contain 114 surahs." }
+        require(ayahArray.length() == 6236) { "Quran source must contain exactly 6,236 ayahs." }
+        require(tafsirArray.length() >= 5000) { "Tabari source coverage is incomplete." }
+
+        val surahs = (0 until surahArray.length()).map { index ->
+            val item = surahArray.getJSONObject(index)
+            SurahEntity(
+                number = item.getInt("number"),
+                nameArabic = item.getString("nameArabic"),
+                ayahCount = item.getInt("ayahCount"),
+                revelationType = item.optString("revelationType", "unknown")
+            )
+        }
+        val ayahs = (0 until ayahArray.length()).map { index ->
+            val item = ayahArray.getJSONObject(index)
+            AyahEntity(
+                surahNumber = item.getInt("surah"),
+                ayahNumber = item.getInt("ayah"),
+                textArabic = item.getString("text")
+            )
+        }
+        val tafsirTexts = (0 until tafsirArray.length()).map { index ->
+            val item = tafsirArray.getJSONObject(index)
+            TafsirTextEntity(
+                sourceId = TafsirCatalog.TABARI_SOURCE_ID,
+                surahNumber = item.getInt("surah"),
+                ayahNumber = item.getInt("ayah"),
+                text = item.getString("text"),
+                edition = "Quranpedia dump ${tafsirMeta.getString("version")} · book ${tafsirMeta.getInt("bookId")}"
+            )
+        }
+
+        database.withTransaction {
+            dao.insertSurahs(surahs)
+            ayahs.chunked(400).forEach { dao.insertAyahs(it) }
+            dao.insertTafsirSource(
+                TafsirSourceEntity(
+                    id = TafsirCatalog.TABARI_SOURCE_ID,
+                    title = tafsirMeta.getString("title"),
+                    author = tafsirMeta.getString("author"),
+                    edition = "Quranpedia ${tafsirMeta.getString("version")} · book 4",
+                    sourceUrl = tafsirMeta.getString("downloadUrl"),
+                    licenseStatus = "Quranpedia in-app use; see source license"
+                )
+            )
+            tafsirTexts.chunked(150).forEach { dao.insertTafsirTexts(it) }
+        }
+        return ImportResult.Imported(
+            surahs = surahs.size,
+            ayahs = ayahs.size,
+            tafsirAyahs = tafsirTexts.size
+        )
+    }
+}
+
+sealed interface ImportResult {
+    data object AlreadyImported : ImportResult
+    data class Imported(val surahs: Int, val ayahs: Int, val tafsirAyahs: Int) : ImportResult
+}
