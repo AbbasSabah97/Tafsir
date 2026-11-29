@@ -65,3 +65,21 @@ Useful as a second cross-check and possible data-structure reference. It is not 
 
 ## Important release note
 A successful Gradle build is not evidence that the corpus is complete or that the app's end-to-end behavior has been tested on a phone. Release status must separately report source verification, corpus validation, unit tests, APK build, and device testing.
+
+
+## 5. نتيجة الفحص المباشر لحالة OpenArabic
+
+في 2026-11-29 تمت مراجعة صفحة مستودع OpenArabic/0200AH مباشرة:
+https://github.com/OpenArabic/0200AH
+
+تعرض الصفحة العمل `0310Tabari.JamicBayan` ضمن ملفات `.inProgress` بعدد يقارب 2,850,544 كلمة و**0 وحدات منطقية**. وهذا يعني أن النسخة المعروضة لا توفر حالياً حدوداً بنيوية موثقة يمكن استخدامها لربط كل مقطع تفسير بآية محددة. لذلك:
+
+- لا تُعتمد هذه النسخة مباشرة كبيانات قارئ آية-بآية.
+- لا يجوز تقسيم النص إلى آيات بالتخمين أو بالاعتماد على علامات نصية غير مثبتة.
+- يمكن الاحتفاظ بها كمرشح نصي للمعالجة فقط، إلى أن تُحدد نسخة/طبعة مناسبة ويُنجز الربط والتحقق.
+- يجب أن يقارن الربط الناتج بمصحف الآيات وبمواضع النص في الطبعة المصدرية، مع تقرير تغطية لكل سورة.
+
+المصدر يشرح أن وجود ملفات `.inProgress` و`.completed` و`.mARkdown` يمثل مراحل عمل مختلفة، وأنه قد توجد عدة نسخ وطبعات للعمل الواحد، وأنه ينبغي تقييم النسخ قبل اختيارها. راجع:
+https://openiti.org/documentation/
+
+**الحالة الحالية:** مصدر الطبري معروف ومفهرس، لكن لم يتم بعد إثبات نسخة كاملة مقسمة إلى 6,236 وحدة آية. لا نعلن اكتمال التفسير حتى يتحقق ذلك.
