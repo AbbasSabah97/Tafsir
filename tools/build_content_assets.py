@@ -94,7 +94,7 @@ def expand_local_ayah_range(value: str, surah: int):
         if full:
             result.update((s, a) for s, a in full if s == surah)
             continue
-        m = re.fullmatch(r"(\\d{1,3})(?:\\s*-\\s*(\\d{1,3}))?", token)
+        m = re.fullmatch(r"(\d{1,3})(?:\s*-\s*(\d{1,3}))?", token)
         if not m:
             continue
         start = int(m.group(1))
