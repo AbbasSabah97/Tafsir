@@ -1,33 +1,40 @@
 package com.abbassabah.tafsir.domain.summary
 
 /**
- * Offline, extractive summary for Tabari passages.
+ * Conservative offline extractive digest of the bundled Tabari passage.
  *
- * The summarizer does not generate or paraphrase religious content. It removes
- * explicit transmission chains, ranks explanatory sentences, preserves source
- * order, and enforces a strict 500-word ceiling.
+ * This is deliberately not described as an AI paraphrase: it selects source
+ * sentences, removes recognizable transmission scaffolding, and preserves
+ * source order. It never introduces a claim that is absent from the source.
  */
 object TabariSummary {
     const val MAX_WORDS = 500
 
     private val sentenceSplit = Regex("(?<=[.!؟؛])\\s+|[\\r\\n]+")
-    private val transmissionStart = Regex(
-        "^(?:و)?(?:حدثنا|حدثني|أخبرنا|أخبرني|أنبأنا|نبأنا|ثنا|نا|سمعت|سألت)\\b"
+    private val whitespace = Regex("\\s+")
+    private val transmissionLead = Regex(
+        "^(?:و)?(?:حدثنا|حدثني|أخبرنا|أخبرني|أنبأنا|نبأنا|ثنا|نا|سمعت|سألت)\\s+"
     )
-    private val narratorPhrase = Regex(
-        "(?:عن|من رواية)\\s+(?:ابن|أبي|أبو|أم|عبد|عمر|علي|عثمان|أنس|جابر|عائشة|الحسن|قتادة|مجاهد|السدي|عكرمة|الضحاك|الشعبي)\\b"
+    private val narratorAttribution = Regex(
+        "^(?:و)?(?:قال|وقال)\\s+(?:أبو جعفر|ابن جرير|ابن عباس|ابن مسعود|ابن عمر|أبو هريرة|أم سلمة|علي بن أبي طالب|مجاهد|قتادة|عكرمة|الحسن البصري|السدي|الضحاك|الشعبي)\\s*[:：،]\\s*"
+    )
+    private val chainMarker = Regex(
+        "(?:حدثنا|حدثني|أخبرنا|أخبرني|أنبأنا|نبأنا|ثنا|سمعت|سألت|من رواية)\\s+"
+    )
+    private val narratorAfterAn = Regex(
+        "(?:^|[،؛: ]+)عن\\s+(?:ابن|أبي|أبو|أم|عبد الله|عمر بن|علي بن|عثمان بن|أنس بن|جابر بن|عائشة|الحسن|قتادة|مجاهد|السدي|عكرمة|الضحاك|الشعبي)\\b"
     )
     private val explanatoryTerms = listOf(
-        "يعني", "أي", "معناه", "والمراد", "يريد", "يدل", "بيان", "تفسير",
-        "في قوله", "قوله تعالى", "المعنى", "ذكر الله", "أمر الله", "نهى الله",
-        "فإن معنى", "تأويل قوله", "معنى ذلك"
+        "يعني", "أي", "معناه", "والمراد", "يريد بقوله", "يدل على",
+        "في قوله", "قوله تعالى", "المعنى", "تأويل قوله", "معنى ذلك",
+        "فإن معنى", "بيان ذلك", "ذكر الله", "أمر الله", "نهى الله"
     )
 
     fun summarize(source: String, maxWords: Int = MAX_WORDS): String {
         require(maxWords in 1..MAX_WORDS) { "Summary limit must be between 1 and 500 words." }
         val normalized = source
             .replace(Regex("(?is)<(script|style)[^>]*>.*?</\\1>"), " ")
-            .replace(Regex("(?i)<br\\s*/?>|</p>|</div>|</li>"), " ")
+            .replace(Regex("(?i)<br\\s*/?>|</p>|</div>|</li>"), "\\n")
             .replace(Regex("<[^>]*>"), " ")
             .replace(Regex("&nbsp;|&#160;", RegexOption.IGNORE_CASE), " ")
             .replace(Regex("[\\t\\u00A0 ]+"), " ")
@@ -35,62 +42,77 @@ object TabariSummary {
         if (normalized.isBlank()) return ""
 
         val candidates = normalized.split(sentenceSplit)
-            .mapNotNull(::removeTransmissionMaterial)
-            .map { it.trim().trim(' ', '،', ';', '؛', ':', '-') }
+            .mapNotNull(::cleanTransmission)
+            .map(::normalizeSentence)
             .filter { it.length >= 24 }
-            .distinct()
+            .distinctBy { it.replace(Regex("[\\p{Punct}،؛؟\\s]"), "") }
         if (candidates.isEmpty()) return ""
 
-        // Prefer explanatory sentences, but preserve their original order.
-        // This keeps the result readable instead of presenting a ranked keyword list.
-        val rankedIndexes = candidates.withIndex()
-            .sortedWith(compareByDescending<IndexedValue<String>> { indexed ->
-                explanatoryTerms.count { term -> indexed.value.contains(term) }
-            }.thenBy { it.index })
-            .map { it.index }
-            .toSet()
+        // Select meaningful explanatory sentences, then restore source order.
+        // Unlike the previous implementation, the score now actually affects
+        // selection instead of being converted to a Set and ignored.
+        val scored = candidates.mapIndexed { index, sentence ->
+            val explanationScore = explanatoryTerms.count(sentence::contains)
+            val hasInterpretiveCue = explanationScore > 0
+            val score = explanationScore * 3 +
+                if (hasInterpretiveCue) 2 else 0 +
+                if (index == 0) 1 else 0
+            ScoredSentence(index, sentence, score)
+        }
+        val target = minOf(maxWords, 500)
+        val selected = linkedSetOf<Int>()
+        // Keep a source-opening sentence as context only when it is not an
+        // attribution and it has some explanatory value.
+        scored.firstOrNull { it.index == 0 && it.score > 0 }?.let { selected.add(it.index) }
+        scored.sortedWith(compareByDescending<ScoredSentence> { it.score }.thenBy { it.index })
+            .forEach { candidate ->
+                if (candidate.score > 0) selected.add(candidate.index)
+            }
 
-        val selected = candidates.filterIndexed { index, _ -> index in rankedIndexes }
         val output = StringBuilder()
         var count = 0
-        for (sentence in selected) {
-            val words = wordCount(sentence)
-            if (words == 0 || count + words > maxWords) continue
+        for (candidate in scored.filter { it.index in selected }.sortedBy { it.index }) {
+            val words = wordCount(candidate.text)
+            if (words == 0 || count + words > target) continue
             if (output.isNotEmpty()) output.append(" ")
-            output.append(sentence)
+            output.append(candidate.text)
             count += words
         }
         return output.toString().trim()
     }
 
+    private data class ScoredSentence(val index: Int, val text: String, val score: Int)
+
     /**
-     * Removes an explicit isnad and its transmitter attribution while retaining
-     * the explanatory clause following a narrator's "قال:". If the sentence is
-     * only a transmission record, it is discarded completely.
+     * Remove explicit isnad material. When a chain is followed by a quoted
+     * explanation after "قال:", keep only that final explanatory clause.
+     * Sentences containing unresolved transmission markers are discarded.
      */
-    private fun removeTransmissionMaterial(raw: String): String? {
+    private fun cleanTransmission(raw: String): String? {
         var text = raw.trim()
         if (text.isEmpty()) return null
 
-        if (transmissionStart.containsMatchIn(text)) {
-            val reportEnd = Regex("\\bقال\\s*[:：،]?\\s*").findAll(text).lastOrNull()
-            if (reportEnd != null && reportEnd.range.last < text.lastIndex) {
-                text = text.substring(reportEnd.range.last + 1).trim()
+        if (transmissionLead.containsMatchIn(text) || chainMarker.containsMatchIn(text)) {
+            val qalaMatches = Regex("قال\\s*[:：،]?\\s*").findAll(text).toList()
+            val lastQala = qalaMatches.lastOrNull()
+            if (lastQala != null && lastQala.range.last < text.lastIndex) {
+                text = text.substring(lastQala.range.last + 1).trim()
             } else {
                 return null
             }
         }
 
-        // A sentence that is itself only an attribution or report is not useful
-        // as a summary. Do not remove ordinary explanatory uses of "قال".
-        if (transmissionStart.containsMatchIn(text) || narratorPhrase.containsMatchIn(text)) return null
-        if (Regex("^قال\\s+(?:أبو جعفر|ابن جرير|ابن عباس|مجاهد|قتادة|عكرمة|الحسن|السدي|الضحاك)\\s*[:：،]").containsMatchIn(text)) {
-            text = text.replaceFirst(Regex("^قال\\s+[^:：،]+[:：،]\\s*"), "").trim()
-        }
+        // Remove named author/narrator labels without deleting names that are
+        // part of the actual subject matter (e.g. Moses or Abraham).
+        text = narratorAttribution.replace(text, "")
+        if (chainMarker.containsMatchIn(text) || narratorAfterAn.containsMatchIn(text)) return null
         if (text.isBlank()) return null
         return text
     }
 
+    private fun normalizeSentence(value: String): String =
+        value.trim().trim(' ', '،', ';', '؛', ':', '-').replace(whitespace, " ")
+
     fun wordCount(text: String): Int =
-        text.trim().split(Regex("\\s+")).count { it.isNotBlank() }
+        text.trim().split(whitespace).count { it.isNotBlank() }
 }
