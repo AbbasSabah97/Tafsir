@@ -18,7 +18,7 @@ object TabariSummary {
         require(maxWords in 1..MAX_WORDS) { "Summary limit must be between 1 and 500 words." }
         val normalized = source
             .replace(Regex("(?is)<div[^>]*class=[\\\"'][^\\\"']*foot-notes[^\\\"']*[\\\"'][^>]*>.*?</div>"), " ")
-            .replace(Regex("(?is)<(script|style)[^>]*>.*?</\\\\1>"), " ")
+            .replace(Regex("(?is)<(script|style)[^>]*>.*?</\\1>"), " ")
             .replace(Regex("(?i)<br\\s*/?>|</p>|</div>|</li>"), "\\n")
             .replace(Regex("<[^>]*>"), " ")
             .replace(Regex("&nbsp;|&#160;", RegexOption.IGNORE_CASE), " ")
