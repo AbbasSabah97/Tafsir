@@ -1,24 +1,21 @@
 package com.abbassabah.tafsir.domain.summary
 
 /**
- * Offline extractive summary for Tabari passages.
+ * Offline, extractive summary for Tabari passages.
  *
- * This is deliberately conservative: it never invents religious explanations.
- * It removes obvious transmission formulas, ranks explanatory sentences,
- * preserves their source order, and enforces a strict 300-word ceiling.
+ * The summarizer does not generate or paraphrase religious content. It removes
+ * explicit transmission chains, ranks explanatory sentences, preserves source
+ * order, and enforces a strict 300-word ceiling.
  */
 object TabariSummary {
     const val MAX_WORDS = 300
 
     private val sentenceSplit = Regex("(?<=[.!؟؛])\\s+|[\\r\\n]+")
-    private val narratorLead = Regex(
-        "^(?:(?:و)?(?:حدثنا|حدثني|أخبرنا|أخبرني|أنبأنا|نبأنا|ثنا|نا|سمعت|سألت|ذكر|روى|يروي)\\b)" +
-            "|^(?:و)?عن\\s+(?:ابن|أبي|أبو|أم|عبد|عمر|علي|عثمان|أنس|جابر|عائشة|الحسن|قتادة|مجاهد|السدي|عكرمة|الضحاك|الشعبي)\\b"
+    private val transmissionStart = Regex(
+        "^(?:و)?(?:حدثنا|حدثني|أخبرنا|أخبرني|أنبأنا|نبأنا|ثنا|نا|سمعت|سألت)\\b"
     )
-    private val attribution = Regex(
-        "(?:حدثنا|حدثني|أخبرنا|أخبرني|أنبأنا|نبأنا|ثنا|سمعت|سألت|\\bروى\\b|\\bيروي\\b|" +
-            "عن\\s+(?:ابن|أبي|أبو|أم|عبد|عمر|علي|عثمان|أنس|جابر|عائشة|الحسن|قتادة|مجاهد|السدي|عكرمة|الضحاك|الشعبي)\\b|" +
-            "قال\\s+(?:أبو جعفر|ابن جرير|ابن عباس|مجاهد|قتادة|عكرمة|الحسن|السدي|الضحاك))"
+    private val narratorPhrase = Regex(
+        "(?:عن|من رواية)\\s+(?:ابن|أبي|أبو|أم|عبد|عمر|علي|عثمان|أنس|جابر|عائشة|الحسن|قتادة|مجاهد|السدي|عكرمة|الضحاك|الشعبي)\\b"
     )
     private val explanatoryTerms = listOf(
         "يعني", "أي", "معناه", "والمراد", "يريد", "يدل", "بيان", "تفسير",
@@ -38,10 +35,9 @@ object TabariSummary {
         if (normalized.isBlank()) return ""
 
         val candidates = normalized.split(sentenceSplit)
+            .mapNotNull(::removeTransmissionMaterial)
             .map { it.trim().trim(' ', '،', ';', '؛', ':', '-') }
             .filter { it.length >= 24 }
-            .filterNot { narratorLead.containsMatchIn(it) }
-            .filterNot { attribution.containsMatchIn(it) }
             .distinct()
         if (candidates.isEmpty()) return ""
 
@@ -53,9 +49,6 @@ object TabariSummary {
             .sortedWith(compareByDescending<Pair<IndexedValue<String>, Int>> { it.second }
                 .thenBy { it.first.index })
 
-        // Keep the strongest explanatory material rather than returning every
-        // source sentence unchanged. At least one sentence survives when any
-        // candidate exists; ties retain the original order.
         val keepCount = maxOf(1, kotlin.math.ceil(candidates.size * 0.60).toInt())
         val chosenIndexes = ranked.take(keepCount).map { it.first.index }.toSet()
         val chosen = candidates.filterIndexed { index, _ -> index in chosenIndexes }
@@ -74,6 +67,34 @@ object TabariSummary {
             count += minOf(tokens.size, remaining)
         }
         return output.toString().trim()
+    }
+
+    /**
+     * Removes an explicit isnad and its transmitter attribution while retaining
+     * the explanatory clause following a narrator's "قال:". If the sentence is
+     * only a transmission record, it is discarded completely.
+     */
+    private fun removeTransmissionMaterial(raw: String): String? {
+        var text = raw.trim()
+        if (text.isEmpty()) return null
+
+        if (transmissionStart.containsMatchIn(text)) {
+            val reportEnd = Regex("\\bقال\\s*[:：،]?\\s*").findAll(text).lastOrNull()
+            if (reportEnd != null && reportEnd.range.last < text.lastIndex) {
+                text = text.substring(reportEnd.range.last + 1).trim()
+            } else {
+                return null
+            }
+        }
+
+        // A sentence that is itself only an attribution or report is not useful
+        // as a summary. Do not remove ordinary explanatory uses of "قال".
+        if (transmissionStart.containsMatchIn(text) || narratorPhrase.containsMatchIn(text)) return null
+        if (Regex("^قال\\s+(?:أبو جعفر|ابن جرير|ابن عباس|مجاهد|قتادة|عكرمة|الحسن|السدي|الضحاك)\\s*[:：،]").containsMatchIn(text)) {
+            text = text.replaceFirst(Regex("^قال\\s+[^:：،]+[:：،]\\s*"), "").trim()
+        }
+        if (text.isBlank()) return null
+        return text
     }
 
     fun wordCount(text: String): Int =
