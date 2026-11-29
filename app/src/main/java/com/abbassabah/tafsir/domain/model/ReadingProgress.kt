@@ -38,6 +38,7 @@ sealed interface CompletionResult {
 class ReadingProgressPolicy(private val catalog: SurahCatalog) {
     fun completeCurrent(progress: ReadingProgress): CompletionResult {
         require(!progress.journeyCompleted) { "The Quran journey is already complete." }
+        require(progress.completedToday < 5) { "The daily reading goal is already complete." }
         validateAyah(progress.currentAyah)
 
         val completed = progress.currentAyah
