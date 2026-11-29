@@ -161,13 +161,27 @@ def collect_tafsir(node, out):
                 # a relative/local annotation and must not be treated as the
                 # row's global lookup key.
                 if isinstance(ayah, int) and 1 <= ayah <= AYAH_COUNTS[surah - 1]:
+                    # The dump is ayah-indexed. Validate every content fragment's
+                    # own ayahs annotation against its containing row before
+                    # associating it with that exact ayah. This prevents silently
+                    # attaching a fragment to the wrong row if the dump is malformed.
+                    row_ref = (surah, ayah)
                     for item in content_items:
                         if not isinstance(item, dict):
-                            continue
+                            raise ValueError(f"Malformed Tabari content item at {surah}:{ayah}")
                         text = item.get("text")
+                        refs = item.get("ayahs")
                         if not isinstance(text, str) or not text.strip():
-                            continue
-                        parts = out.setdefault((surah, ayah), [])
+                            raise ValueError(f"Empty Tabari content fragment at {surah}:{ayah}")
+                        if not isinstance(refs, str) or not refs.strip():
+                            raise ValueError(f"Missing ayah annotation in Tabari fragment at {surah}:{ayah}")
+                        annotated = expand_ayah_range(refs) if ":" in refs else expand_local_ayah_range(refs, surah)
+                        if row_ref not in annotated:
+                            raise ValueError(
+                                f"Tabari row/content reference mismatch: row {surah}:{ayah}, "
+                                f"fragment ayahs={refs!r}"
+                            )
+                        parts = out.setdefault(row_ref, [])
                         if text.strip() not in parts:
                             parts.append(text.strip())
                 else:
@@ -224,11 +238,21 @@ def main():
     entries = [{"surah":s,"ayah":a,"text":"\n\n".join(parts)}
                for (s,a),parts in sorted(tafsir.items())]
     expected_ayahs = sum(AYAH_COUNTS)
-    if len(entries) < 5000:
-        covered_surahs = len({entry["surah"] for entry in entries})
-        print(f"Tabari diagnostic: {len(entries)} ayah references across {covered_surahs} surahs; expected Quran total {expected_ayahs}.", flush=True)
-        raise ValueError(f"Tabari ayah coverage unexpectedly low: {len(entries)}; refusing partial import.")
-    print(f"Tabari coverage: {len(entries)}/{expected_ayahs} ayah references.", flush=True)
+    expected_refs = {(s, a) for s, count in enumerate(AYAH_COUNTS, 1) for a in range(1, count + 1)}
+    actual_refs = {(entry["surah"], entry["ayah"]) for entry in entries}
+    if len(entries) != len(actual_refs):
+        raise ValueError(f"Duplicate Tabari ayah mappings: {len(entries)} rows, {len(actual_refs)} unique references.")
+    missing_refs = expected_refs - actual_refs
+    unexpected_refs = actual_refs - expected_refs
+    empty_entries = [(entry["surah"], entry["ayah"]) for entry in entries if not entry["text"].strip()]
+    if missing_refs or unexpected_refs or empty_entries:
+        raise ValueError(
+            "Tabari exact ayah coverage validation failed: "
+            f"missing={len(missing_refs)}, unexpected={len(unexpected_refs)}, empty={len(empty_entries)}. "
+            f"Examples: missing={sorted(missing_refs)[:10]}, unexpected={sorted(unexpected_refs)[:10]}, "
+            f"empty={empty_entries[:10]}"
+        )
+    print(f"Tabari exact ayah coverage: {len(actual_refs)}/{expected_ayahs}; no gaps, duplicates, or empty passages.", flush=True)
     meta = {
         "source":"Quranpedia / OsoulCenter",
         "bookId":4,
