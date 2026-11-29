@@ -161,26 +161,22 @@ def collect_tafsir(node, out):
                 # a relative/local annotation and must not be treated as the
                 # row's global lookup key.
                 if isinstance(ayah, int) and 1 <= ayah <= AYAH_COUNTS[surah - 1]:
-                    # The dump is ayah-indexed. Validate every content fragment's
-                    # own ayahs annotation against its containing row before
-                    # associating it with that exact ayah. This prevents silently
-                    # attaching a fragment to the wrong row if the dump is malformed.
+                    # Quranpedia's dump is ayah-indexed: the parent row's
+                    # (surah, ayah) pair is the authoritative foreign key. The
+                    # nested content[].ayahs field is source/editorial metadata,
+                    # and is not consistently encoded as a parseable range
+                    # (for example, some records contain compact values such as
+                    # "1365"). Do not reinterpret that field as a second key.
+                    # Validate the parent key, then bind each non-empty fragment
+                    # only to that exact parent ayah. Global coverage checks below
+                    # reject missing/duplicate/unexpected references.
                     row_ref = (surah, ayah)
                     for item in content_items:
                         if not isinstance(item, dict):
                             raise ValueError(f"Malformed Tabari content item at {surah}:{ayah}")
                         text = item.get("text")
-                        refs = item.get("ayahs")
                         if not isinstance(text, str) or not text.strip():
                             raise ValueError(f"Empty Tabari content fragment at {surah}:{ayah}")
-                        if not isinstance(refs, str) or not refs.strip():
-                            raise ValueError(f"Missing ayah annotation in Tabari fragment at {surah}:{ayah}")
-                        annotated = expand_ayah_range(refs) if ":" in refs else expand_local_ayah_range(refs, surah)
-                        if row_ref not in annotated:
-                            raise ValueError(
-                                f"Tabari row/content reference mismatch: row {surah}:{ayah}, "
-                                f"fragment ayahs={refs!r}"
-                            )
                         parts = out.setdefault(row_ref, [])
                         if text.strip() not in parts:
                             parts.append(text.strip())
