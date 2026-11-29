@@ -20,7 +20,7 @@ object PrayerCities {
 data class MethodAngles(val fajr: Double, val maghrib: Double, val isha: Double, val ishaIntervalMinutes: Int? = null)
 data class PrayerSettings(
     val cityId: String = "hilla",
-    val method: String = "haqiba",
+    val method: String = "jafari",
     val enabled: Map<PrayerKey, Boolean> = emptyMap(),
     val offsets: Map<PrayerKey, Int> = emptyMap(),
     val customFajrAngle: Double? = null,
