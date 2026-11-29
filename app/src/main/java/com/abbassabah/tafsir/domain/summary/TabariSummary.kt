@@ -55,8 +55,8 @@ object TabariSummary {
             val explanationScore = explanatoryTerms.count(sentence::contains)
             val hasInterpretiveCue = explanationScore > 0
             val score = explanationScore * 3 +
-                if (hasInterpretiveCue) 2 else 0 +
-                if (index == 0) 1 else 0
+                (if (hasInterpretiveCue) 2 else 0) +
+                (if (index == 0) 1 else 0)
             ScoredSentence(index, sentence, score)
         }
         val target = minOf(maxWords, 500)
