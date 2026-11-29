@@ -19,7 +19,9 @@ object ContentImporter {
         val dao = database.tafsirDao()
         val currentSurahs = dao.getSurahs()
         val currentSource = dao.getTafsirSource(TafsirCatalog.TABARI_SOURCE_ID)
-        if (currentSurahs.size == 114 && currentSource != null) {
+        val currentAyahCount = dao.countAyahs()
+        val currentTabariCount = dao.countTabariEntries()
+        if (currentSurahs.size == 114 && currentAyahCount == 6236 && currentTabariCount >= 5000 && currentSource != null) {
             return ImportResult.AlreadyImported
         }
 
