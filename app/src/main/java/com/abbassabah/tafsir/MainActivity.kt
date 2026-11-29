@@ -44,12 +44,21 @@ private val Paper = Color(0xFFF7F5EF)
 private val Gold = Color(0xFFC3A66B)
 private val Ink = Color(0xFF242B27)
 
-/** Converts stored HTML fragments to readable plain Arabic text; never shows markup as text. */
+/** Decode HTML entities/tags from source dumps before Compose Text renders them. */
 private fun readableTafsir(raw: String): String {
-    val decoded = Html.fromHtml(raw, Html.FROM_HTML_MODE_COMPACT).toString()
-    return decoded.replace(Regex("[\\t\\u00A0]+"), " ")
-        .replace(Regex(" *\\n *"), "\n")
-        .replace(Regex("\\n{3,}"), "\n\n")
+    var value = raw
+        .replace(Regex("(?is)<(script|style)[^>]*>.*?</\\1>"), " ")
+        .replace(Regex("(?i)<br\\s*/?>|</p>|</div>|</li>"), "\\n")
+        .replace(Regex("(?i)</?(p|div|span|strong|b|em|i|u|ul|ol|li|h[1-6])[^>]*>"), " ")
+    repeat(3) {
+        value = Html.fromHtml(value, Html.FROM_HTML_MODE_LEGACY).toString()
+    }
+    return value
+        .replace(Regex("<[^>]{1,200}>"), " ")
+        .replace(Regex("&(?:nbsp|amp|quot|lt|gt|#39);", RegexOption.IGNORE_CASE), " ")
+        .replace(Regex("[\\t\\u00A0 ]+"), " ")
+        .replace(Regex(" *\\n *"), "\\n")
+        .replace(Regex("\\n{3,}"), "\\n\\n")
         .trim()
 }
 
@@ -183,24 +192,57 @@ private fun HomeScreen(
 @Composable
 private fun TabariSummaryCard(items: List<TafsirTextEntity>, surah: SurahEntity?) {
     Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
-        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text("خلاصة تفسير الطبري", fontWeight = FontWeight.Bold, fontSize = 19.sp, color = Forest)
-            if (items.isEmpty()) {
-                Text("لا تتوفر مادة تفسيرية موثقة لهذه الآية في المحتوى المثبت حالياً.", color = Color.Gray, fontSize = 14.sp, textAlign = TextAlign.Right)
-            } else {
-                val plain = remember(items) { items.joinToString("\n\n") { readableTafsir(it.text) }.trim() }
-                InfoSection("سبب نزول الآية", "لم تُستخرج بعد رواية موثقة لسبب نزول خاص بهذه الآية من مادة الطبري المستوردة.")
-                InfoSection("مكان النزول", when (surah?.revelationType?.lowercase()) {
-                    "meccan", "makki", "مكية" -> "مكية"
-                    "medinan", "madani", "مدنية" -> "مدنية"
-                    else -> "لم تحدد بيانات المصحف مكان نزول هذه السورة."
-                })
-                InfoSection("ملخص تفسير الآية", plain.take(850).let { if (plain.length > 850) it.trimEnd() + "…" else it })
-                Text("ملاحظة: النص أعلاه مقتطف من نص الطبري بعد إزالة تنسيق HTML، وليس ملخصاً تحريرياً مستقلاً. سيُستبدل بملخص موثق بعد إعداد بيانات التلخيص ومراجعتها.", color = Color.Gray, fontSize = 11.sp, textAlign = TextAlign.Right)
+        Column(
+            Modifier.fillMaxWidth().padding(18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Text("التفسير المختصر", fontWeight = FontWeight.Bold, fontSize = 19.sp, color = Forest)
+            Text("من تفسير الإمام الطبري", color = Color.Gray, fontSize = 12.sp)
+            val plain = remember(items) {
+                items.joinToString("\\n\\n") { readableTafsir(it.text) }
+                    .replace(Regex("\\s+"), " ").trim()
             }
-            Text("المصدر: جامع البيان عن تأويل آي القرآن — الإمام الطبري", color = Color.Gray, fontSize = 11.sp, textAlign = TextAlign.Right)
+            InfoSection(
+                "سبب نزول الآية",
+                extractAsbabAlNuzul(plain)
+            )
+            InfoSection(
+                "مكان نزول السورة",
+                revelationLabel(surah?.revelationType ?: "unknown")
+                    .let { if (it == "غير محدد") "لم تتوفر معلومة موثقة عن مكان النزول." else it }
+            )
+            InfoSection(
+                "ملخص تفسير الآية",
+                if (plain.isBlank()) "لا يتوفر نص تفسيري لهذه الآية في النسخة المحلية."
+                else conciseTabariExcerpt(plain)
+            )
+            Text(
+                "المصدر: جامع البيان عن تأويل آي القرآن — محمد بن جرير الطبري. " +
+                    "المعروض خلاصة نصية موجزة، وليس نقلاً حرفياً كاملاً.",
+                color = Color.Gray, fontSize = 11.sp, textAlign = TextAlign.Right
+            )
         }
     }
+}
+
+/** Only report an occasion when the imported Tabari passage explicitly labels it. */
+private fun extractAsbabAlNuzul(text: String): String {
+    if (text.isBlank()) return "لا تتوفر رواية في النص المستورد لهذه الآية."
+    val markers = listOf("سبب نزول هذه الآية", "سبب نزول الآية", "نزلت هذه الآية", "أنزلت هذه الآية")
+    val marker = markers.firstOrNull { text.contains(it) }
+        ?: return "لم يرد في المقطع المستورد سبب نزول صريح لهذه الآية."
+    val index = text.indexOf(marker)
+    val sentenceEnd = text.indexOfAny(charArrayOf('.', '。', '؛', '؟'), index)
+    val end = if (sentenceEnd in (index + marker.length)..(index + 700)) sentenceEnd else (index + 420).coerceAtMost(text.length)
+    return text.substring(index, end).trim().take(420)
+}
+
+/** A compact, readable extract from the source; avoids inventing a scholarly summary. */
+private fun conciseTabariExcerpt(text: String): String {
+    val cleaned = text.replace(Regex("\\s+"), " ").trim()
+    val firstMeaningful = cleaned.split(Regex("(?<=[.!؟؛])\\s+"))
+        .firstOrNull { it.length > 35 } ?: cleaned
+    return firstMeaningful.take(420).let { if (firstMeaningful.length > 420) it.trimEnd() + "…" else it }
 }
 
 @Composable
