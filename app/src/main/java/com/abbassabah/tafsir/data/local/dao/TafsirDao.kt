@@ -5,6 +5,10 @@ import com.abbassabah.tafsir.data.local.entity.*
 
 @Dao
 interface TafsirDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertSurahs(items: List<SurahEntity>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertAyahs(items: List<AyahEntity>)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertTafsirSource(item: TafsirSourceEntity)
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertTafsirTexts(items: List<TafsirTextEntity>)
     @Query("SELECT * FROM surahs ORDER BY number") suspend fun getSurahs(): List<SurahEntity>
     @Query("SELECT * FROM surahs WHERE number=:number") suspend fun getSurah(number: Int): SurahEntity?
     @Query("SELECT * FROM ayahs WHERE surahNumber=:surah ORDER BY ayahNumber") suspend fun getAyahs(surah: Int): List<AyahEntity>
