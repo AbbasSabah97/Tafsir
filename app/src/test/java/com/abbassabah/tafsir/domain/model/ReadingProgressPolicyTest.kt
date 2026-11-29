@@ -42,4 +42,21 @@ class ReadingProgressPolicyTest {
         assertTrue(result is CompletionResult.JourneyFinished)
         assertTrue((result as CompletionResult.JourneyFinished).progress.journeyCompleted)
     }
+
+    @Test fun completionIsRejectedAfterDailyGoal() {
+        val start = ReadingProgress(AyahId(2, 20), completedToday = 5)
+        assertThrows(IllegalArgumentException::class.java) { policy.completeCurrent(start) }
+    }
+
+    @Test fun completedJourneyCannotAdvanceAgain() {
+        val start = ReadingProgress(AyahId(114, 6), completedToday = 5, journeyCompleted = true)
+        assertThrows(IllegalArgumentException::class.java) { policy.completeCurrent(start) }
+    }
+
+    @Test fun invalidAyahBeyondSurahLengthIsRejected() {
+        assertThrows(IllegalArgumentException::class.java) {
+            policy.completeCurrent(ReadingProgress(AyahId(1, 8)))
+        }
+    }
+
 }
