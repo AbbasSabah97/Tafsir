@@ -31,6 +31,12 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Acquire and validate Quran and Tabari content
+        run: python tools/build_content_assets.py
       - name: Run unit tests
         run: gradle testDebugUnitTest
       - name: Build debug APK
