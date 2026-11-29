@@ -36,8 +36,8 @@ class TabariSummaryTest {
     }
 
     @Test fun neverExceedsFiveHundredWords() {
-        val source = (1..900).joinToString(" ") {
-            "المعنى المقصود من هذه العبارة بيان الهداية والعمل الصالح."
+        val source = (1..900).joinToString(" ") { index ->
+            "يعني بيان المعنى المقصود من الآية رقم $index الكريمة."
         }
         val summary = TabariSummary.summarize(source)
         assertTrue(TabariSummary.wordCount(summary) <= 500)
