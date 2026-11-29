@@ -106,6 +106,16 @@ class TabariSummaryTest {
         assertTrue(summary.contains("رحمة الله"))
     }
 
+
+    @Test fun removesNarratorNameFromSameSentenceAsAnExplanation() {
+        val source = "ورد في الخبر عن زيد بن ثابت: والمقصود بيان معنى الآية على وجهها. " +
+            "والمقصود بيان رحمة الله بعباده."
+        val summary = TabariSummary.summarize(source)
+        assertFalse(summary.contains("زيد بن ثابت"))
+        assertFalse(summary.contains("ورد في الخبر"))
+        assertTrue(summary.contains("رحمة الله"))
+    }
+
     @Test fun keepsExplanatoryPhraseAfterAnWhenItIsNotAnIsnad() {
         val source = "والمراد عن معنى الآية بيان التوحيد وإخلاص العبادة لله تعالى."
         val summary = TabariSummary.summarize(source)
