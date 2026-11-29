@@ -146,43 +146,38 @@ def collect_tafsir(node, out):
             return
         rows = node.get("ayahs")
         if isinstance(rows, list):
+            seen_rows = set()
             for row in rows:
                 if not isinstance(row, dict):
-                    continue
+                    raise ValueError("Malformed Quranpedia Tabari ayah row")
                 surah = row.get("surah")
                 ayah = row.get("ayah")
                 if not isinstance(surah, int) or not 1 <= surah <= 114:
-                    continue
+                    raise ValueError(f"Invalid Tabari row surah: {surah!r}")
+                if not isinstance(ayah, int) or not 1 <= ayah <= AYAH_COUNTS[surah - 1]:
+                    raise ValueError(f"Invalid Tabari row ayah: {surah}:{ayah!r}")
+                row_ref = (surah, ayah)
+                if row_ref in seen_rows:
+                    raise ValueError(f"Duplicate Tabari source row: {surah}:{ayah}")
+                seen_rows.add(row_ref)
                 content_items = row.get("content")
-                if not isinstance(content_items, list):
-                    continue
-                # The official dump is ayah-indexed: each row already identifies
-                # the exact surah and ayah. Its nested content[].ayahs value is
-                # a relative/local annotation and must not be treated as the
-                # row's global lookup key.
-                if isinstance(ayah, int) and 1 <= ayah <= AYAH_COUNTS[surah - 1]:
-                    # Quranpedia's dump is ayah-indexed: the parent row's
-                    # (surah, ayah) pair is the authoritative foreign key. The
-                    # nested content[].ayahs field is source/editorial metadata,
-                    # and is not consistently encoded as a parseable range
-                    # (for example, some records contain compact values such as
-                    # "1365"). Do not reinterpret that field as a second key.
-                    # Validate the parent key, then bind each non-empty fragment
-                    # only to that exact parent ayah. Global coverage checks below
-                    # reject missing/duplicate/unexpected references.
-                    row_ref = (surah, ayah)
-                    for item in content_items:
-                        if not isinstance(item, dict):
-                            raise ValueError(f"Malformed Tabari content item at {surah}:{ayah}")
-                        text = item.get("text")
-                        if not isinstance(text, str) or not text.strip():
-                            raise ValueError(f"Empty Tabari content fragment at {surah}:{ayah}")
-                        parts = out.setdefault(row_ref, [])
-                        if text.strip() not in parts:
-                            parts.append(text.strip())
-                else:
-                    for item in content_items:
-                        _add_content_item(item, out, surah)
+                if not isinstance(content_items, list) or not content_items:
+                    raise ValueError(f"Missing Tabari content list at {surah}:{ayah}")
+                # Quranpedia's dump is ayah-indexed: the parent row's
+                # (surah, ayah) pair is the authoritative foreign key. The
+                # nested content[].ayahs field is source/editorial metadata,
+                # and is not consistently encoded as a parseable range
+                # (for example, some records contain compact values such as
+                # "1365"). Never reinterpret that field as a second key.
+                for item in content_items:
+                    if not isinstance(item, dict):
+                        raise ValueError(f"Malformed Tabari content item at {surah}:{ayah}")
+                    text = item.get("text")
+                    if not isinstance(text, str) or not text.strip():
+                        raise ValueError(f"Empty Tabari content fragment at {surah}:{ayah}")
+                    parts = out.setdefault(row_ref, [])
+                    if text.strip() not in parts:
+                        parts.append(text.strip())
             return
         raise ValueError("Quranpedia dump has neither documented content[] nor legacy ayahs[]")
     if isinstance(node, list):
