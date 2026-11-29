@@ -16,7 +16,7 @@ class TabariSummaryTest {
         assertTrue(summary.contains("الدعاء والطاعة"))
     }
 
-    @Test fun removesNarratorAttributionEmbeddedInSentence() {
+    @Test fun removesNamedAuthorAttributionAndNarratorChain() {
         val source = "قال أبو جعفر: حدثني فلان عن مجاهد في معنى الآية. " +
             "يعني بذلك توحيد الله وإفراده بالعبادة."
         val summary = TabariSummary.summarize(source)
@@ -26,13 +26,23 @@ class TabariSummaryTest {
         assertTrue(summary.contains("توحيد الله"))
     }
 
-    @Test fun selectsExplanatorySentencesInsteadOfReturningEntirePassage() {
-        val source = "وهذا كلام تمهيدي طويل لا يشرح المقصود مباشرة ولا يبين المراد من الآية. " +
-            "يعني بذلك إخلاص العبادة لله وحده. " +
-            "وهذا وصف آخر مطول لا يضيف معنى تفسيرياً واضحاً إلى الكلام السابق."
+    @Test fun keepsProphetNamesWhenTheyArePartOfTheInterpretation() {
+        val source = "يعني بذلك خبر موسى عليه السلام مع فرعون. " +
+            "والمقصود بيان ما جرى بين إبراهيم وقومه."
+        val summary = TabariSummary.summarize(source)
+        assertTrue(summary.contains("موسى"))
+        assertTrue(summary.contains("إبراهيم"))
+    }
+
+    @Test fun prefersExplanatorySentencesAndPreservesTheirSourceOrder() {
+        val source = "يعني بذلك إخلاص العبادة لله وحده. " +
+            "وهذا كلام تمهيدي طويل لا يشرح المقصود مباشرة ولا يبين المراد من الآية. " +
+            "والمراد أن يخص الإنسان ربه بالدعاء والطاعة."
         val summary = TabariSummary.summarize(source)
         assertTrue(summary.contains("إخلاص العبادة"))
-        assertTrue(TabariSummary.wordCount(summary) < TabariSummary.wordCount(source))
+        assertTrue(summary.contains("الدعاء والطاعة"))
+        assertTrue(summary.indexOf("إخلاص العبادة") < summary.indexOf("الدعاء والطاعة"))
+        assertFalse(summary.contains("كلام تمهيدي"))
     }
 
     @Test fun neverExceedsFiveHundredWords() {
@@ -40,10 +50,11 @@ class TabariSummaryTest {
             "يعني بيان المعنى المقصود من الآية رقم $index الكريمة."
         }
         val summary = TabariSummary.summarize(source)
+        assertTrue(summary.isNotBlank())
         assertTrue(TabariSummary.wordCount(summary) <= 500)
     }
 
-    @Test fun customLimitIsRespectedAndCannotExceedThreeHundred() {
+    @Test fun customLimitIsRespectedAndCannotExceedFiveHundred() {
         val source = (1..40).joinToString(" ") { "يعني بيان المعنى المقصود من الآية الكريمة." }
         val summary = TabariSummary.summarize(source, 25)
         assertTrue(TabariSummary.wordCount(summary) <= 25)
@@ -62,4 +73,3 @@ class TabariSummaryTest {
         assertEquals("", TabariSummary.summarize("   "))
     }
 }
-
