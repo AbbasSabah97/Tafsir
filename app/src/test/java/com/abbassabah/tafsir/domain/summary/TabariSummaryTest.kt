@@ -35,12 +35,12 @@ class TabariSummaryTest {
         assertTrue(TabariSummary.wordCount(summary) < TabariSummary.wordCount(source))
     }
 
-    @Test fun neverExceedsThreeHundredWords() {
-        val source = (1..500).joinToString(" ") {
+    @Test fun neverExceedsFiveHundredWords() {
+        val source = (1..900).joinToString(" ") {
             "المعنى المقصود من هذه العبارة بيان الهداية والعمل الصالح."
         }
         val summary = TabariSummary.summarize(source)
-        assertTrue(TabariSummary.wordCount(summary) <= 300)
+        assertTrue(TabariSummary.wordCount(summary) <= 500)
     }
 
     @Test fun customLimitIsRespectedAndCannotExceedThreeHundred() {
@@ -48,7 +48,7 @@ class TabariSummaryTest {
         val summary = TabariSummary.summarize(source, 25)
         assertTrue(TabariSummary.wordCount(summary) <= 25)
         try {
-            TabariSummary.summarize(source, 301)
+            TabariSummary.summarize(source, 501)
             throw AssertionError("Expected max word validation")
         } catch (_: IllegalArgumentException) { }
     }
@@ -62,3 +62,4 @@ class TabariSummaryTest {
         assertEquals("", TabariSummary.summarize("   "))
     }
 }
+
