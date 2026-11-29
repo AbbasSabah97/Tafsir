@@ -25,6 +25,11 @@ object PrayerReminderScheduler {
         val cityId = prefs.getString("city_id", "hilla") ?: "hilla"
         val city = PrayerCities.byId(cityId) ?: PrayerCities.byId("hilla")!!
         val method = prefs.getString("method", "jafari") ?: "jafari"
+        val customLat = prefs.getString("custom_latitude", null)?.toDoubleOrNull()
+        val customLon = prefs.getString("custom_longitude", null)?.toDoubleOrNull()
+        val useCustomLocation = prefs.getBoolean("use_custom_location", false) && customLat != null && customLon != null && customLat in -90.0..90.0 && customLon in -180.0..180.0
+        val latitude = if (useCustomLocation) customLat!! else city.latitude
+        val longitude = if (useCustomLocation) customLon!! else city.longitude
         val corrections = PrayerKey.values().associateWith { key ->
             prefs.getInt("offset_${key.name}", 0)
         }
@@ -40,7 +45,7 @@ object PrayerReminderScheduler {
         val zone = ZoneId.of("Asia/Baghdad")
         val now = java.time.ZonedDateTime.now(zone)
         val manager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val schedule = PrayerCalculator.schedule(LocalDate.now(zone), city.latitude, city.longitude, zone, settings)
+        val schedule = PrayerCalculator.schedule(LocalDate.now(zone), latitude, longitude, zone, settings)
             ?: return
         schedule.prayers.forEach { entry ->
             val requestCode = entry.prayer.ordinal + 100
@@ -59,7 +64,7 @@ object PrayerReminderScheduler {
             }
             var trigger = entry.time
             if (!trigger.isAfter(now)) {
-                val tomorrow = PrayerCalculator.schedule(LocalDate.now(zone).plusDays(1), city.latitude, city.longitude, zone, settings)
+                val tomorrow = PrayerCalculator.schedule(LocalDate.now(zone).plusDays(1), latitude, longitude, zone, settings)
                     ?: return@forEach
                 trigger = tomorrow.prayers.first { it.prayer == entry.prayer }.time
             }
