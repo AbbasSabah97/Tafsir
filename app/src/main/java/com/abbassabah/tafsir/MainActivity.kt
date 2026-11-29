@@ -120,7 +120,7 @@ private fun TafsirApp() {
             val titles = listOf("الرئيسية", "القرآن", "السجل", "الإحصائيات", "الإعدادات")
             val icons = listOf(Icons.Default.Home, Icons.Default.MenuBook, Icons.Default.History, Icons.Default.Insights, Icons.Default.Settings)
             titles.forEachIndexed { index, title ->
-                NavigationBarItem(selected = selected == index, onClick = { selected = index }, icon = { Icon(icons[index], contentDescription = title) }, label = { Text(title, fontSize = 10.sp) })
+                NavigationBarItem(selected = selected == index, onClick = { selected = index; if (index == 0) refresh++ }, icon = { Icon(icons[index], contentDescription = title) }, label = { Text(title, fontSize = 10.sp) })
             }
         }
     }) { padding ->
