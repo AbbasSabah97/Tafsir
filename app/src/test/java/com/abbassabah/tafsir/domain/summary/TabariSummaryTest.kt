@@ -150,6 +150,26 @@ class TabariSummaryTest {
         assertTrue(summary.contains("رحمة الله"))
     }
 
+    @Test fun dropsNarratorAttributionEmbeddedAfterExplanatoryLead() {
+        val source = "والمعنى الذي ذكره ابن عباس في هذه الآية هو إخلاص العبادة لله تعالى. " +
+            "والمقصود بيان رحمة الله بعباده."
+        val summary = TabariSummary.summarize(source)
+        assertFalse(summary.contains("ابن عباس"))
+        assertFalse(summary.contains("ذكره"))
+        assertTrue(summary.contains("رحمة الله"))
+    }
+
+    @Test fun dropsNarratorAttributionIntroducedByQawlOrTareeq() {
+        val source = "وهذا قول قتادة في تأويل الآية ومعناها. " +
+            "ومن طريق زيد بن أسلم ورد خبر لا يشرح المراد. " +
+            "والمقصود بيان التوحيد وإخلاص العبادة لله."
+        val summary = TabariSummary.summarize(source)
+        assertFalse(summary.contains("قتادة"))
+        assertFalse(summary.contains("زيد بن أسلم"))
+        assertFalse(summary.contains("من طريق"))
+        assertTrue(summary.contains("التوحيد"))
+    }
+
     @Test fun blankInputProducesBlankSummary() {
         assertEquals("", TabariSummary.summarize("   "))
     }
