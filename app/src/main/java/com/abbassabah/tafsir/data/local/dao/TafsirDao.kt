@@ -9,8 +9,9 @@ interface TafsirDao {
     @Query("SELECT * FROM surahs WHERE number=:number") suspend fun getSurah(number: Int): SurahEntity?
     @Query("SELECT * FROM ayahs WHERE surahNumber=:surah ORDER BY ayahNumber") suspend fun getAyahs(surah: Int): List<AyahEntity>
     @Query("SELECT * FROM ayahs WHERE surahNumber=:surah AND ayahNumber=:ayah") suspend fun getAyah(surah: Int, ayah: Int): AyahEntity?
-    @Query("SELECT * FROM tafsir_sources ORDER BY title") suspend fun getTafsirSources(): List<TafsirSourceEntity>
-    @Query("SELECT * FROM tafsir_texts WHERE surahNumber=:surah AND ayahNumber=:ayah ORDER BY sourceId") suspend fun getTafsir(surah: Int, ayah: Int): List<TafsirTextEntity>
+    @Query("SELECT * FROM tafsir_sources WHERE id=:sourceId") suspend fun getTafsirSource(sourceId: String): TafsirSourceEntity?
+    @Query("SELECT * FROM tafsir_sources WHERE id='tabari_jamic_bayan'") suspend fun getTafsirSources(): List<TafsirSourceEntity>
+    @Query("SELECT * FROM tafsir_texts WHERE sourceId='tabari_jamic_bayan' AND surahNumber=:surah AND ayahNumber=:ayah") suspend fun getTafsir(surah: Int, ayah: Int): List<TafsirTextEntity>
     @Query("SELECT * FROM reading_progress WHERE id=1") suspend fun getProgress(): ReadingProgressEntity?
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun saveProgress(progress: ReadingProgressEntity)
     @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun addCompletedAyah(item: CompletedAyahEntity): Long
