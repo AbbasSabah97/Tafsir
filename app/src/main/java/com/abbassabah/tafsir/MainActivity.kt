@@ -1,9 +1,13 @@
 package com.abbassabah.tafsir
 
 import android.os.Bundle
+import android.text.Html
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -14,8 +18,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.abbassabah.tafsir.data.local.ContentImporter
@@ -38,10 +44,23 @@ private val Paper = Color(0xFFF7F5EF)
 private val Gold = Color(0xFFC3A66B)
 private val Ink = Color(0xFF242B27)
 
+/** Converts stored HTML fragments to readable plain Arabic text; never shows markup as text. */
+private fun readableTafsir(raw: String): String {
+    val decoded = Html.fromHtml(raw, Html.FROM_HTML_MODE_COMPACT).toString()
+    return decoded.replace(Regex("[\\t\\u00A0]+"), " ")
+        .replace(Regex(" *\\n *"), "\n")
+        .replace(Regex("\\n{3,}"), "\n\n")
+        .trim()
+}
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { TafsirTheme { TafsirApp() } }
+        setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                TafsirTheme { TafsirApp() }
+            }
+        }
     }
 }
 
@@ -70,7 +89,7 @@ private fun TafsirApp() {
             val result = ContentImporter.importIfNeeded(context, database)
             importMessage = when (result) {
                 ImportResult.AlreadyImported -> "المحتوى متاح محلياً"
-                is ImportResult.Imported -> "اكتمل استيراد " + result.ayahs + " آية و" + result.tafsirAyahs + " موضعاً من تفسير الطبري"
+                is ImportResult.Imported -> "اكتمل استيراد ${result.ayahs} آية و${result.tafsirAyahs} موضعاً من تفسير الطبري"
             }
             progress = repository.getOrCreateProgress()
             val current = progress!!
@@ -100,7 +119,7 @@ private fun TafsirApp() {
                     catch (error: Exception) { errorMessage = error.message ?: "تعذر تسجيل الإكمال" }
                 }
             }
-            1 -> QuranIndexScreen(padding, repository) { s, a ->
+            1 -> QuranBrowserScreen(padding, repository) { s, a ->
                 scope.launch {
                     ayah = repository.browseAyah(s, a)
                     surah = database.tafsirDao().getSurah(s)
@@ -142,14 +161,7 @@ private fun HomeScreen(
                 }
             }
         }
-        Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
-            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("تفسير الطبري", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = Forest)
-                if (tafsir.isEmpty()) Text("لا يتوفر نص تفسير مرتبط بهذه الآية في النسخة المستوردة.", color = Color.Gray, fontSize = 13.sp)
-                else tafsir.forEach { item -> Text(item.text, color = Ink, fontSize = 15.sp, lineHeight = 29.sp, textAlign = TextAlign.Start) }
-                Text("المصدر الوحيد: جامع البيان عن تأويل آي القرآن — الإمام الطبري", color = Color.Gray, fontSize = 10.sp)
-            }
-        }
+        TabariSummaryCard(tafsir, surah)
         Text("مواقيت الصلاة", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
         Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -169,17 +181,107 @@ private fun HomeScreen(
 }
 
 @Composable
-private fun QuranIndexScreen(padding: PaddingValues, repository: ReadingRepository, onSelect: (Int, Int) -> Unit) {
+private fun TabariSummaryCard(items: List<TafsirTextEntity>, surah: SurahEntity?) {
+    Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("خلاصة تفسير الطبري", fontWeight = FontWeight.Bold, fontSize = 19.sp, color = Forest)
+            if (items.isEmpty()) {
+                Text("لا تتوفر مادة تفسيرية موثقة لهذه الآية في المحتوى المثبت حالياً.", color = Color.Gray, fontSize = 14.sp, textAlign = TextAlign.Right)
+            } else {
+                val plain = remember(items) { items.joinToString("\n\n") { readableTafsir(it.text) }.trim() }
+                InfoSection("سبب نزول الآية", "لم تُستخرج بعد رواية موثقة لسبب نزول خاص بهذه الآية من مادة الطبري المستوردة.")
+                InfoSection("مكان النزول", when (surah?.revelationType?.lowercase()) {
+                    "meccan", "makki", "مكية" -> "مكية"
+                    "medinan", "madani", "مدنية" -> "مدنية"
+                    else -> "لم تحدد بيانات المصحف مكان نزول هذه السورة."
+                })
+                InfoSection("ملخص تفسير الآية", plain.take(850).let { if (plain.length > 850) it.trimEnd() + "…" else it })
+                Text("ملاحظة: النص أعلاه مقتطف من نص الطبري بعد إزالة تنسيق HTML، وليس ملخصاً تحريرياً مستقلاً. سيُستبدل بملخص موثق بعد إعداد بيانات التلخيص ومراجعتها.", color = Color.Gray, fontSize = 11.sp, textAlign = TextAlign.Right)
+            }
+            Text("المصدر: جامع البيان عن تأويل آي القرآن — الإمام الطبري", color = Color.Gray, fontSize = 11.sp, textAlign = TextAlign.Right)
+        }
+    }
+}
+
+@Composable
+private fun InfoSection(title: String, body: String) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(title, color = Forest, fontWeight = FontWeight.Bold, fontSize = 15.sp, textAlign = TextAlign.Right)
+        Text(body, color = Ink, fontSize = 14.sp, lineHeight = 25.sp, textAlign = TextAlign.Right)
+    }
+}
+
+@Composable
+private fun QuranBrowserScreen(padding: PaddingValues, repository: ReadingRepository, onSelect: (Int, Int) -> Unit) {
     var surahs by remember { mutableStateOf<List<SurahEntity>>(emptyList()) }
+    var selectedSurah by remember { mutableStateOf<SurahEntity?>(null) }
+    var ayahs by remember { mutableStateOf<List<AyahEntity>>(emptyList()) }
     LaunchedEffect(Unit) { surahs = repository.surahs() }
-    Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(16.dp)) {
-        Text("فهرس القرآن الكريم", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Forest)
-        surahs.forEach { item ->
-            TextButton(onClick = { onSelect(item.number, 1) }, modifier = Modifier.fillMaxWidth()) {
-                Text(item.number.toString() + ". " + item.nameArabic + " · " + item.ayahCount + " آية", color = Ink)
+    Column(Modifier.fillMaxSize().padding(padding).padding(16.dp)) {
+        if (selectedSurah == null) {
+            Text("القرآن الكريم", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Forest)
+            Text("اختر السورة التي تريد قراءتها", color = Color.Gray, fontSize = 14.sp)
+            Spacer(Modifier.height(12.dp))
+            if (surahs.isEmpty()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("جارٍ تحميل فهرس السور…", color = Color.Gray) }
+            } else {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    items(surahs, key = { it.number }) { item ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                selectedSurah = item
+                                ayahs = emptyList()
+                            },
+                            colors = CardDefaults.cardColors(containerColor = Color.White)
+                        ) {
+                            Row(Modifier.fillMaxWidth().padding(15.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                                Column {
+                                    Text(item.nameArabic, color = Forest, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                                    Text("${item.ayahCount} آية · " + revelationLabel(item.revelationType), color = Color.Gray, fontSize = 12.sp)
+                                }
+                                Text(item.number.toString(), color = Gold, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            val current = selectedSurah!!
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = { selectedSurah = null; ayahs = emptyList() }) { Icon(Icons.Default.ArrowForward, contentDescription = "العودة إلى فهرس السور", tint = Forest) }
+                Column {
+                    Text("سورة ${current.nameArabic}", fontSize = 23.sp, fontWeight = FontWeight.Bold, color = Forest)
+                    Text("${revelationLabel(current.revelationType)} · ${current.ayahCount} آية", color = Color.Gray, fontSize = 12.sp)
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            LaunchedEffect(current.number) { ayahs = repository.ayahs(current.number) }
+            if (ayahs.isEmpty()) {
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Forest) }
+            } else {
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(ayahs, key = { it.ayahNumber }) { verse ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth().clickable { onSelect(current.number, verse.ayahNumber) },
+                            colors = CardDefaults.cardColors(containerColor = Color.White)
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("الآية ${verse.ayahNumber}", color = Gold, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                                Text(verse.textArabic, color = Ink, fontSize = 22.sp, lineHeight = 39.sp, textAlign = TextAlign.Right, modifier = Modifier.fillMaxWidth())
+                                Text("عرض التفسير", color = Forest, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                }
             }
         }
     }
+}
+
+private fun revelationLabel(value: String): String = when (value.lowercase()) {
+    "meccan", "makki", "مكية" -> "مكية"
+    "medinan", "madani", "مدنية" -> "مدنية"
+    else -> "غير محدد"
 }
 
 @Composable
