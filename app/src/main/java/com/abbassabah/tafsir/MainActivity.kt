@@ -167,7 +167,20 @@ private fun HomeScreen(
     tafsir: List<TafsirTextEntity>, progress: ReadingProgressEntity?,
     isGuidedAyah: Boolean, importMessage: String, errorMessage: String?, onRestartJourney: () -> Unit, onComplete: () -> Unit
 ) {
-    val prayerSchedule = remember { PrayerCalculator.schedule(LocalDate.now(), 32.4721, 44.4217, ZoneId.of("Asia/Baghdad"), PrayerSettings.hillaDefaults()) }
+    val context = LocalContext.current
+    val prayerPrefs = remember { context.getSharedPreferences(PrayerReminderScheduler.PREFS, android.content.Context.MODE_PRIVATE) }
+    val cityId = prayerPrefs.getString("city_id", "hilla") ?: "hilla"
+    val city = PrayerCities.byId(cityId) ?: PrayerCities.byId("hilla")!!
+    val method = prayerPrefs.getString("method", "jafari") ?: "jafari"
+    val prayerSettings = PrayerSettings(
+        cityId = city.id,
+        method = method,
+        enabled = PrayerKey.values().associateWith { prayerPrefs.getBoolean("enabled_${it.name}", true) },
+        offsets = PrayerKey.values().associateWith { prayerPrefs.getInt("offset_${it.name}", 0) }
+    )
+    val prayerSchedule = remember(cityId, method) {
+        PrayerCalculator.schedule(LocalDate.now(), city.latitude, city.longitude, ZoneId.of("Asia/Baghdad"), prayerSettings)
+    }
     val timeFormatter = remember { DateTimeFormatter.ofPattern("hh:mm a") }
     Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
@@ -203,7 +216,7 @@ private fun HomeScreen(
         Text("مواقيت الصلاة", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
         Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("الحلة، بابل", color = Forest, fontWeight = FontWeight.SemiBold)
+                Text("${city.name}، العراق", color = Forest, fontWeight = FontWeight.SemiBold)
                 if (prayerSchedule == null) Text("تعذر حساب المواقيت لهذا اليوم.", color = Color.Gray, fontSize = 12.sp)
                 else prayerSchedule.prayers.forEach { entry ->
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
