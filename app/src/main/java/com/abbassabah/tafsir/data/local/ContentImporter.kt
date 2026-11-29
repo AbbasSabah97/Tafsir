@@ -21,7 +21,11 @@ object ContentImporter {
         val currentSource = dao.getTafsirSource(TafsirCatalog.TABARI_SOURCE_ID)
         val currentAyahCount = dao.countAyahs()
         val currentTabariCount = dao.countTabariEntries()
-        if (currentSurahs.size == 114 && currentAyahCount == 6236 && currentTabariCount == 6236 && currentSource != null) {
+        val ayahsWithoutTabari = if (currentAyahCount == 6236) dao.countAyahsWithoutTabari() else -1
+        // Counts alone are insufficient: a misplaced row can keep the total at 6,236
+        // while leaving a real Quran ayah without its corresponding Tabari passage.
+        if (currentSurahs.size == 114 && currentAyahCount == 6236 && currentTabariCount == 6236 &&
+            ayahsWithoutTabari == 0 && currentSource != null) {
             return ImportResult.AlreadyImported
         }
 
