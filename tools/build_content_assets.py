@@ -143,10 +143,27 @@ def collect_tafsir(node, out):
                 if not isinstance(row, dict):
                     continue
                 surah = row.get("surah")
+                ayah = row.get("ayah")
                 if not isinstance(surah, int) or not 1 <= surah <= 114:
                     continue
                 content_items = row.get("content")
-                if isinstance(content_items, list):
+                if not isinstance(content_items, list):
+                    continue
+                # The official dump is ayah-indexed: each row already identifies
+                # the exact surah and ayah. Its nested content[].ayahs value is
+                # a relative/local annotation and must not be treated as the
+                # row's global lookup key.
+                if isinstance(ayah, int) and 1 <= ayah <= AYAH_COUNTS[surah - 1]:
+                    for item in content_items:
+                        if not isinstance(item, dict):
+                            continue
+                        text = item.get("text")
+                        if not isinstance(text, str) or not text.strip():
+                            continue
+                        parts = out.setdefault((surah, ayah), [])
+                        if text.strip() not in parts:
+                            parts.append(text.strip())
+                else:
                     for item in content_items:
                         _add_content_item(item, out, surah)
             return
