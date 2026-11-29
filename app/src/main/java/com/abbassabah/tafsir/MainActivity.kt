@@ -402,6 +402,7 @@ private fun SettingsScreen(padding: PaddingValues) {
     var cityId by remember { mutableStateOf(prefs.getString("city_id", "hilla") ?: "hilla") }
     var method by remember { mutableStateOf(prefs.getString("method", "jafari") ?: "jafari") }
     var enabled by remember { mutableStateOf(PrayerKey.values().associateWith { prefs.getBoolean("enabled_${it.name}", true) }) }
+    var offsets by remember { mutableStateOf(PrayerKey.values().associateWith { prefs.getInt("offset_${it.name}", 0).toString() }) }
     var latitude by remember { mutableStateOf(prefs.getString("custom_latitude", "") ?: "") }
     var longitude by remember { mutableStateOf(prefs.getString("custom_longitude", "") ?: "") }
     var useCustomLocation by remember { mutableStateOf(prefs.getBoolean("use_custom_location", false)) }
@@ -421,7 +422,10 @@ private fun SettingsScreen(padding: PaddingValues) {
         prefs.edit().putString("city_id", cityId).putString("method", method)
             .putString("custom_latitude", latitude.trim()).putString("custom_longitude", longitude.trim())
             .putBoolean("use_custom_location", useCustomLocation).apply {
-                PrayerKey.values().forEach { putBoolean("enabled_${it.name}", enabled[it] ?: true) }
+                PrayerKey.values().forEach { prayer ->
+                    putBoolean("enabled_${prayer.name}", enabled[prayer] ?: true)
+                    putInt("offset_${prayer.name}", offsets[prayer]?.toIntOrNull() ?: 0)
+                }
             }.apply()
         PrayerReminderScheduler.scheduleAll(context)
         status = "تم حفظ الإعدادات وتحديث مواعيد التذكير."
@@ -460,6 +464,21 @@ private fun SettingsScreen(padding: PaddingValues) {
                 Text(prayer.title, color = Ink)
                 Switch(checked = enabled[prayer] ?: true, onCheckedChange = { enabled = enabled + (prayer to it) })
             }
+        }
+        Text("تصحيح وقت كل صلاة بالدقائق", color = Forest, fontWeight = FontWeight.Bold)
+        Text("القيمة الموجبة تؤخر الوقت، والسالبة تقدمه. اتركها 0 إذا لم تكن بحاجة إلى تصحيح.", color = Color.Gray, fontSize = 12.sp)
+        PrayerKey.values().forEach { prayer ->
+            OutlinedTextField(
+                value = offsets[prayer] ?: "0",
+                onValueChange = { value ->
+                    if (value.isEmpty() || value == "-" || value.toIntOrNull() != null) {
+                        offsets = offsets + (prayer to value)
+                    }
+                },
+                label = { Text("${prayer.title} · دقائق") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
         }
         Button(onClick = { saveAndSchedule() }, modifier = Modifier.fillMaxWidth()) { Text("حفظ وجدولة التذكيرات") }
         if (Build.VERSION.SDK_INT >= 33) {
