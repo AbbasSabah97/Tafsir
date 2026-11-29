@@ -69,6 +69,33 @@ class TabariSummaryTest {
         assertTrue(TabariSummary.summarize(source).isEmpty())
     }
 
+    @Test fun dropsEntireNarrationSentenceInsteadOfKeepingQuotedReport() {
+        val source = "حدثنا راو مجهول عن شيخ آخر قال: هذا الخبر منقول بسنده. " +
+            "يعني أن المقصود بالآية إخلاص العبادة لله وحده."
+        val summary = TabariSummary.summarize(source)
+        assertFalse(summary.contains("راو مجهول"))
+        assertFalse(summary.contains("هذا الخبر منقول"))
+        assertTrue(summary.contains("إخلاص العبادة"))
+    }
+
+    @Test fun dropsUnknownNamedNarratorAttributionAtSentenceStart() {
+        val source = "قال زيد بن أسلم: المراد بهذا اللفظ معنى منقول. " +
+            "والمقصود بيان رحمة الله بعباده."
+        val summary = TabariSummary.summarize(source)
+        assertFalse(summary.contains("زيد بن أسلم"))
+        assertFalse(summary.contains("معنى منقول"))
+        assertTrue(summary.contains("رحمة الله"))
+    }
+
+    @Test fun removesEditorialFootnotesFromHtml() {
+        val source = "<p>يعني بذلك توحيد الله وإفراده بالعبادة.</p>" +
+            "<div class='foot-notes'>قال المحقق: راجع الجزء الأول، صفحة 20.</div>"
+        val summary = TabariSummary.summarize(source)
+        assertTrue(summary.contains("توحيد الله"))
+        assertFalse(summary.contains("المحقق"))
+        assertFalse(summary.contains("صفحة 20"))
+    }
+
     @Test fun blankInputProducesBlankSummary() {
         assertEquals("", TabariSummary.summarize("   "))
     }
