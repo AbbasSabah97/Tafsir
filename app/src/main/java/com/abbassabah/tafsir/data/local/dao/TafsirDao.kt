@@ -9,6 +9,10 @@ interface TafsirDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertAyahs(items: List<AyahEntity>)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertTafsirSource(item: TafsirSourceEntity)
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun insertTafsirTexts(items: List<TafsirTextEntity>)
+    @Query("DELETE FROM tafsir_texts") suspend fun clearTafsirTexts()
+    @Query("DELETE FROM tafsir_sources") suspend fun clearTafsirSources()
+    @Query("DELETE FROM ayahs") suspend fun clearAyahs()
+    @Query("DELETE FROM surahs") suspend fun clearSurahs()
     @Query("SELECT * FROM surahs ORDER BY number") suspend fun getSurahs(): List<SurahEntity>
     @Query("SELECT * FROM surahs WHERE number=:number") suspend fun getSurah(number: Int): SurahEntity?
     @Query("SELECT * FROM ayahs WHERE surahNumber=:surah ORDER BY ayahNumber") suspend fun getAyahs(surah: Int): List<AyahEntity>
