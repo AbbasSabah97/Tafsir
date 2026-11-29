@@ -31,7 +31,11 @@ object TabariSummary {
             .trim()
         if (normalized.isBlank()) return ""
 
-        val candidates = normalized.split(sentenceSplit)
+        val withoutLeadingIsnad = normalized.replace(
+            Regex("(حدثنا|حدثني|أخبرنا|أخبرني|أنبأنا|ثنا|سمعت|سألت|عن\\\\s+(ابن|أبي|أبو|أم|عبد|عمر|علي|عثمان|أنس|جابر|عائشة|الحسن|قتادة|مجاهد|السدي|عكرمة|الضحاك|الشعبي))[^.!؟؛]{0,220}?(قال|يقول)[:：]?\\\\s*"),
+            ""
+        )
+        val candidates = withoutLeadingIsnad.split(sentenceSplit)
             .map { it.trim().trim(' ', '،', ';', '؛', ':', '-') }
             .filter { it.length >= 24 }
             .filterNot { chainMarkers.containsMatchIn(it) }
