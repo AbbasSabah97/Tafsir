@@ -285,7 +285,7 @@ private fun TabariSummaryCard(items: List<TafsirTextEntity>, surah: SurahEntity?
                 "سورة ${surah?.nameArabic ?: "—"} · ${revelationLabel(surah?.revelationType ?: "unknown")} · ${surah?.ayahCount ?: "—"} آية",
                 color = Color.Gray, fontSize = 12.sp
             )
-            if (surah?.number != 9) {
+            if (surah?.number != 9 && surah?.number != 1 && items.firstOrNull()?.ayahNumber == 1) {
                 Text("بسم الله الرحمن الرحيم", color = Gold, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
             }
             InfoSection("سبب النزول", if (hasExplicitAsbabMarker)
