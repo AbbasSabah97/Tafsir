@@ -88,6 +88,7 @@ class ReadingRepository(private val database: TafsirDatabase) {
     }
 
     suspend fun browseAyah(surah: Int, ayah: Int) = dao.getAyah(surah, ayah)
+    suspend fun ayahs(surah: Int) = dao.getAyahs(surah)
     suspend fun surahs() = dao.getSurahs()
     suspend fun history() = dao.getHistory()
     suspend fun favorites() = dao.getFavorites()
