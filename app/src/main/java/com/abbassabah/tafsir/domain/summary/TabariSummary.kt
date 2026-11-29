@@ -33,10 +33,14 @@ object TabariSummary {
     fun summarize(source: String, maxWords: Int = MAX_WORDS): String {
         require(maxWords in 1..MAX_WORDS) { "Summary limit must be between 1 and 500 words." }
         val normalized = source
+            // Footnotes contain editor/narrator names and bibliographic notes,
+            // not the direct explanation intended for this in-app digest.
+            .replace(Regex("(?is)<div[^>]*class=[\\\"'][^\\\"']*foot-notes[^\\\"']*[\\\"'][^>]*>.*?</div>"), " ")
             .replace(Regex("(?is)<(script|style)[^>]*>.*?</\\1>"), " ")
             .replace(Regex("(?i)<br\\s*/?>|</p>|</div>|</li>"), "\\n")
             .replace(Regex("<[^>]*>"), " ")
             .replace(Regex("&nbsp;|&#160;", RegexOption.IGNORE_CASE), " ")
+            .replace(Regex("(?m)^\\s*[٠-٩0-9]+\\s*[-–—].*$"), " ")
             .replace(Regex("[\\t\\u00A0 ]+"), " ")
             .trim()
         if (normalized.isBlank()) return ""
@@ -92,20 +96,22 @@ object TabariSummary {
         var text = raw.trim()
         if (text.isEmpty()) return null
 
-        if (transmissionLead.containsMatchIn(text) || chainMarker.containsMatchIn(text)) {
-            val qalaMatches = Regex("قال\\s*[:：،]?\\s*").findAll(text).toList()
-            val lastQala = qalaMatches.lastOrNull()
-            if (lastQala != null && lastQala.range.last < text.lastIndex) {
-                text = text.substring(lastQala.range.last + 1).trim()
-            } else {
-                return null
-            }
-        }
+        // Never keep a sentence that contains an isnad/transmission marker.
+        // Keeping text after the last "قال" can accidentally retain a narrator's
+        // quoted report and make it look like the exegete's own conclusion.
+        if (transmissionLead.containsMatchIn(text) || chainMarker.containsMatchIn(text) ||
+            narratorAfterAn.containsMatchIn(text)) return null
 
-        // Remove named author/narrator labels without deleting names that are
-        // part of the actual subject matter (e.g. Moses or Abraham).
+        // Strip the exegete's own recurring attribution label, then discard
+        // other named-speaker attributions. Names in the body (prophets,
+        // historical subjects) remain untouched.
         text = narratorAttribution.replace(text, "")
-        if (chainMarker.containsMatchIn(text) || narratorAfterAn.containsMatchIn(text)) return null
+        val genericNamedAttribution = Regex(
+            "^(?:و)?(?:قال|ذكر|روي|رُوي)\\s+(?!(?:الله|تعالى|في|إن|أن|معنى|تأويل|ذلك|هذا)\\b)" +
+                "(?:(?:ابن|أبو|أبي|أم|عبد)\\s+)?[\\u0621-\\u064A]{2,}" +
+                "(?:\\s+[\\u0621-\\u064A]{2,}){0,3}\\s*[:：،]"
+        )
+        if (genericNamedAttribution.containsMatchIn(text)) return null
         if (text.isBlank()) return null
         return text
     }
