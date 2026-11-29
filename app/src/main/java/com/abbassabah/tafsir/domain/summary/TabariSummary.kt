@@ -88,9 +88,9 @@ object TabariSummary {
     private data class ScoredSentence(val index: Int, val text: String, val score: Int)
 
     /**
-     * Remove explicit isnad material. When a chain is followed by a quoted
-     * explanation after "قال:", keep only that final explanatory clause.
-     * Sentences containing unresolved transmission markers are discarded.
+     * Remove explicit isnad material. A sentence containing a transmission
+     * marker is discarded in full so a narrator's quotation is never presented
+     * as the exegete's own conclusion.
      */
     private fun cleanTransmission(raw: String): String? {
         var text = raw.trim()
