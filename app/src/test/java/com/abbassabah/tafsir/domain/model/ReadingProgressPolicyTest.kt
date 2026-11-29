@@ -2,6 +2,7 @@ package com.abbassabah.tafsir.domain.model
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class ReadingProgressPolicyTest {
