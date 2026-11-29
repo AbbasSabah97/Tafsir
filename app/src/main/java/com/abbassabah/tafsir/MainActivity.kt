@@ -167,7 +167,17 @@ private fun TafsirApp() {
             }
             2 -> HistoryScreen(padding, repository) { refresh++ }
             3 -> StatisticsScreen(padding, repository, progress)
-            else -> SettingsScreen(padding)
+            4 -> SettingsScreen(padding)
+            5 -> FavoritesScreen(padding, repository) { s, a ->
+                scope.launch {
+                    ayah = repository.browseAyah(s, a)
+                    surah = database.tafsirDao().getSurah(s)
+                    tafsir = repository.tafsir(s, a)
+                    isFavorite = repository.isFavorite(s, a)
+                    isGuidedAyah = progress?.let { it.currentSurah == s && it.currentAyah == a } == true
+                    selected = 0
+                }
+            }
         }
     }
 }
