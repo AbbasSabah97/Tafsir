@@ -92,6 +92,12 @@ object ContentImporter {
         }
 
         database.withTransaction {
+            // Replace the complete content snapshot atomically; do not leave stale rows
+            // behind when repairing a partially imported or corrupted local database.
+            dao.clearTafsirTexts()
+            dao.clearTafsirSources()
+            dao.clearAyahs()
+            dao.clearSurahs()
             dao.insertSurahs(surahs)
             ayahs.chunked(400).forEach { dao.insertAyahs(it) }
             dao.insertTafsirSource(
