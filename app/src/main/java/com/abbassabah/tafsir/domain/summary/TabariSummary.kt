@@ -13,7 +13,7 @@ object TabariSummary {
     private val chainMarker = Regex("(?:حدثنا|حدثني|أخبرنا|أخبرني|أنبأنا|نبأنا|ثنا|سمعت|سألت|من رواية|(?:رُوي|روي|روى|يُروى)\\s+عن)")
     private val narratorAfterAn = Regex("""(?:^|[،؛: ]+)عن\s+(?:ابن|أبي|أبو|أم|عبد الله|عمر بن|علي بن|عثمان بن|أنس بن|جابر بن|عائشة|الحسن|قتادة|مجاهد|السدي|عكرمة|الضحاك|الشعبي)(?=\s|$|[،؛:])""")
     private val genericNarratorAfterAn = Regex("""(?:^|[،؛: ]+)عن\s+(?!(?:الله|الآية|الآيات|ذلك|هذا|هذه|معنى|تأويل|قوله|القول|القرآن|رسول الله|النبي|موسى|فرعون|إبراهيم|نوح|لوط|يوسف|يعقوب|داود|سليمان|آدم|عيسى|محمد|هارون|إسماعيل|إسحاق|يونس|أيوب|شعيب|صالح|هود|إلياس|اليسع|زكريا|يحيى|لقمان|طالوت|جالوت|قارون|قوم|أصحاب|الناس|المؤمنين|الكافرين)(?=\s|$|[،؛:]))[\u0621-\u064A]{2,}(?:\s+(?:(?:بن|ابن|أبي|أبو|عبد|بنت|أم)\s+)?[\u0621-\u064A]{2,}){0,3}""")
-    private val explanatoryTerms = listOf("يعني", "أي", "معناه", "والمراد", "والمقصود", "بيان", "يريد بقوله", "يدل على", "في قوله", "قوله تعالى", "المعنى", "معنى الآية", "تأويل قوله", "معنى ذلك", "فإن معنى", "بيان ذلك", "ذكر الله", "أمر الله", "نهى الله")
+    // Conservative guard for narrator attributions embedded inside an otherwise explanatory sentence.\n    // If a likely personal attribution cannot be separated safely, discard that sentence.\n    private val embeddedNarratorAttribution = Regex("""(?:^|[،؛: ]+)(?:قال|وقال|ذكر|وذكر|روى|وروى|يقول|ويقول|عند|قول|من طريق|برواية|رواية)\\s+(?!(?:الله|تعالى|في|إن|أن|معنى|تأويل|ذلك|هذا|النبي|رسول الله|موسى|فرعون|إبراهيم|نوح|لوط|يوسف|يعقوب|داود|سليمان|آدم|عيسى|محمد|هارون|إسماعيل|إسحاق|يونس|أيوب|شعيب|صالح|هود|إلياس|اليسع|زكريا|يحيى|لقمان|طالوت|جالوت|قارون|قوم|أصحاب|الناس|المؤمنين|الكافرين)(?=\\s|$|[،؛:]))(?:(?:ابن|أبو|أبي|أم|عبد|بنت)\\s+)?[\\u0621-\\u064A]{2,}(?:\\s+(?:(?:بن|ابن|أبي|أبو|عبد|بنت|أم)\\s+)?[\\u0621-\\u064A]{2,}){0,3}""")\n    private val explanatoryTerms = listOf("يعني", "أي", "معناه", "والمراد", "والمقصود", "بيان", "يريد بقوله", "يدل على", "في قوله", "قوله تعالى", "المعنى", "معنى الآية", "تأويل قوله", "معنى ذلك", "فإن معنى", "بيان ذلك", "ذكر الله", "أمر الله", "نهى الله")
     // These openings normally continue the preceding explanation. Keep them only
     // when they are immediately adjacent to a selected explanatory sentence.
     private val continuationLead = Regex("""^(?:وهو|وهي|فإن|لأن|كما|وبذلك|وعليه|ومن هنا|وفي ذلك|إذ|حيث|كذلك|أيضا)(?:\s|$)""")
@@ -95,7 +95,7 @@ object TabariSummary {
             }
         }
 
-        if (narratorAfterAn.containsMatchIn(text) || genericNarratorAfterAn.containsMatchIn(text)) return null
+        if (narratorAfterAn.containsMatchIn(text) || genericNarratorAfterAn.containsMatchIn(text)) return null\n        if (embeddedNarratorAttribution.containsMatchIn(text)) return null
         text = Regex("^(?:و)?قال\\s+(?:أبو جعفر|ابن جرير)\\s*[:：،]\\s*").replace(text, "")
         val namedNarrator = Regex("""^(?:و)?(?:قال|ذكر|روي|رُوي|روى)\s+(?!(?:الله|تعالى|في|إن|أن|معنى|تأويل|ذلك|هذا)(?=\s|$|[،؛:]))(?:(?:ابن|أبو|أبي|أم|عبد)\s+)?[\u0621-\u064A]{2,}(?:\s+[\u0621-\u064A]{2,}){0,3}\s*[:：،]""")
         if (namedNarrator.containsMatchIn(text)) return null
