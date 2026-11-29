@@ -43,7 +43,6 @@ private fun TafsirTheme(content: @Composable () -> Unit) {
 @Composable
 private fun TafsirApp() {
     var selected by remember { mutableStateOf(0) }
-    var completed by remember { mutableStateOf(false) }
     val titles = listOf("الرئيسية", "القرآن", "السجل", "الإحصائيات", "الإعدادات")
     Scaffold(containerColor = Paper, bottomBar = {
         NavigationBar(containerColor = Color.White) {
@@ -52,7 +51,7 @@ private fun TafsirApp() {
         }
     }) { padding ->
         when (selected) {
-            0 -> HomeScreen(padding, completed) { completed = true }
+            0 -> HomeScreen(padding)
             1 -> SimpleScreen(padding, "فهرس القرآن", "سيظهر هنا فهرس السور الـ114 بعد إضافة بيانات المصحف الموثقة.")
             2 -> SimpleScreen(padding, "سجل القراءة", "سيُحفظ سجل الآيات المكتملة محلياً على جهازك.")
             3 -> SimpleScreen(padding, "إحصائيات القراءة", "سيُعرض تقدمك الفعلي بعد بدء القراءة وإكمال الآيات.")
@@ -62,7 +61,7 @@ private fun TafsirApp() {
 }
 
 @Composable
-private fun HomeScreen(padding: PaddingValues, completed: Boolean, onComplete: () -> Unit) {
+private fun HomeScreen(padding: PaddingValues) {
     val prayerSchedule = remember { PrayerCalculator.schedule(LocalDate.now(), 32.4721, 44.4217, ZoneId.of("Asia/Baghdad"), PrayerSettings.hillaDefaults()) }
     val timeFormatter = remember { DateTimeFormatter.ofPattern("hh:mm a") }
     Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
@@ -81,10 +80,9 @@ private fun HomeScreen(padding: PaddingValues, completed: Boolean, onComplete: (
         }
         Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
             Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("إنجاز اليوم", fontWeight = FontWeight.Bold); Text(if (completed) "1 / 5" else "0 / 5", color = Forest, fontWeight = FontWeight.Bold) }
-                LinearProgressIndicator(progress = { if (completed) 0.2f else 0f }, modifier = Modifier.fillMaxWidth(), color = Forest, trackColor = Color(0xFFE7EAE5))
-                Text(if (completed) "أكملت آية تجريبية — هذا المؤشر مؤقت حتى ربط قاعدة البيانات." else "ابدأ بقراءة تفسير آيتك الحالية.", color = Color.Gray, fontSize = 12.sp)
-                OutlinedButton(onClick = onComplete, enabled = !completed, modifier = Modifier.fillMaxWidth()) { Text(if (completed) "تم تسجيل نموذج الإكمال" else "تجربة تسجيل الإكمال") }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("إنجاز اليوم", fontWeight = FontWeight.Bold); Text("— / 5", color = Forest, fontWeight = FontWeight.Bold) }
+                LinearProgressIndicator(progress = { 0f }, modifier = Modifier.fillMaxWidth(), color = Forest, trackColor = Color(0xFFE7EAE5))
+                Text("سيظهر تقدمك بعد ربط القراءة بقاعدة البيانات واستيراد النصوص الموثقة.", color = Color.Gray, fontSize = 12.sp)
             }
         }
         Text("مواقيت الصلاة", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Ink)
@@ -105,7 +103,7 @@ private fun HomeScreen(padding: PaddingValues, completed: Boolean, onComplete: (
             }
         }
         Text("التذكير القادم", fontWeight = FontWeight.Bold, fontSize = 18.sp)
-        Text("سيتم تفعيل التذكيرات الخمسة بعد استكمال محرك الصلاة والصلاحيات.", color = Color.Gray, fontSize = 12.sp)
+        Text("محرك حساب المواقيت موجود؛ جدولة الإشعارات الخمسة لم تُفعّل بعد.", color = Color.Gray, fontSize = 12.sp)
     }
 }
 
