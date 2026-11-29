@@ -339,6 +339,7 @@ private fun SimpleScreen(padding: PaddingValues, title: String, description: Str
 
 @Composable
 private fun HistoryScreen(padding: PaddingValues, repository: ReadingRepository, onChanged: () -> Unit) {
+    val scope = rememberCoroutineScope()
     var records by remember { mutableStateOf(emptyList<CompletedAyahEntity>()) }
     var surahs by remember { mutableStateOf(emptyList<SurahEntity>()) }
     var showUndoDialog by remember { mutableStateOf(false) }
@@ -394,7 +395,7 @@ private fun HistoryScreen(padding: PaddingValues, repository: ReadingRepository,
                     enabled = !busy,
                     onClick = {
                         busy = true
-                        kotlinx.coroutines.MainScope().launch {
+                        scope.launch {
                             try {
                                 val undone = repository.undoLastCompletion()
                                 reload()
