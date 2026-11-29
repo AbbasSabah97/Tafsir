@@ -1,4 +1,12 @@
-#!/usr/bin/env python3
+#!
+# Conventional surah-level revelation classification used by the app.
+# A small number of surahs have scholarly disagreements; those are noted
+# in the content documentation rather than silently treated as undisputed.
+MEDINAN_SURAHS = {
+    2, 3, 4, 5, 8, 9, 13, 22, 24, 33, 47, 48, 49, 55,
+    57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 76, 98, 99, 110
+}
+/usr/bin/env python3
 """Fetch and validate the exact Quran/Tabari content used by the offline Android app.
 
 Outputs compact JSON assets. Sacred text is copied verbatim; no normalization or
@@ -185,7 +193,7 @@ def main():
     (ASSETS / "quran.json").write_text(
         json.dumps({"source":"Tanzil Project","version":"Uthmani 1.1","notice":TANZIL_NOTICE,
                     "surahs":[{"number":i+1,"nameArabic":SURAH_NAMES[i],"ayahCount":AYAH_COUNTS[i],
-                               "revelationType":"unknown"} for i in range(114)],
+                               "revelationType":("medinan" if i + 1 in MEDINAN_SURAHS else "meccan")} for i in range(114)],
                     "ayahs":quran}, ensure_ascii=False, separators=(",",":")), encoding="utf-8")
     print(f"Quran validated: 114 surahs, {len(quran)} ayahs", flush=True)
 
