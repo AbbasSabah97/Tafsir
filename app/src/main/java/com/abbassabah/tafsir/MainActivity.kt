@@ -4,6 +4,9 @@ import android.os.Bundle
 import android.os.Build
 import android.Manifest
 import android.text.Html
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -194,14 +197,19 @@ private fun HomeScreen(
     val cityId = prayerPrefs.getString("city_id", "hilla") ?: "hilla"
     val city = PrayerCities.byId(cityId) ?: PrayerCities.byId("hilla")!!
     val method = prayerPrefs.getString("method", "jafari") ?: "jafari"
+    val customLat = prayerPrefs.getString("custom_latitude", null)?.toDoubleOrNull()
+    val customLon = prayerPrefs.getString("custom_longitude", null)?.toDoubleOrNull()
+    val useCustomLocation = prayerPrefs.getBoolean("use_custom_location", false) && customLat != null && customLon != null && customLat in -90.0..90.0 && customLon in -180.0..180.0
+    val latitude = if (useCustomLocation) customLat!! else city.latitude
+    val longitude = if (useCustomLocation) customLon!! else city.longitude
     val prayerSettings = PrayerSettings(
         cityId = city.id,
         method = method,
         enabled = PrayerKey.values().associateWith { prayerPrefs.getBoolean("enabled_${it.name}", true) },
         offsets = PrayerKey.values().associateWith { prayerPrefs.getInt("offset_${it.name}", 0) }
     )
-    val prayerSchedule = remember(cityId, method) {
-        PrayerCalculator.schedule(LocalDate.now(), city.latitude, city.longitude, ZoneId.of("Asia/Baghdad"), prayerSettings)
+    val prayerSchedule = remember(cityId, method, latitude, longitude, prayerSettings.offsets) {
+        PrayerCalculator.schedule(LocalDate.now(ZoneId.of("Asia/Baghdad")), latitude, longitude, ZoneId.of("Asia/Baghdad"), prayerSettings)
     }
     val timeFormatter = remember { DateTimeFormatter.ofPattern("hh:mm a") }
     Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -394,6 +402,9 @@ private fun SettingsScreen(padding: PaddingValues) {
     var cityId by remember { mutableStateOf(prefs.getString("city_id", "hilla") ?: "hilla") }
     var method by remember { mutableStateOf(prefs.getString("method", "jafari") ?: "jafari") }
     var enabled by remember { mutableStateOf(PrayerKey.values().associateWith { prefs.getBoolean("enabled_${it.name}", true) }) }
+    var latitude by remember { mutableStateOf(prefs.getString("custom_latitude", "") ?: "") }
+    var longitude by remember { mutableStateOf(prefs.getString("custom_longitude", "") ?: "") }
+    var useCustomLocation by remember { mutableStateOf(prefs.getBoolean("use_custom_location", false)) }
     var expandedCity by remember { mutableStateOf(false) }
     var expandedMethod by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf("تُجدول التذكيرات حسب المواقيت المحسوبة، دون تعويض الإشعارات الفائتة.") }
@@ -401,9 +412,17 @@ private fun SettingsScreen(padding: PaddingValues) {
         status = if (granted) "تم السماح بالإشعارات." else "الإشعارات متوقفة حتى تمنح التطبيق الإذن."
     }
     fun saveAndSchedule() {
-        prefs.edit().putString("city_id", cityId).putString("method", method).apply {
-            PrayerKey.values().forEach { putBoolean("enabled_${it.name}", enabled[it] ?: true) }
-        }.apply()
+        val lat = latitude.toDoubleOrNull()
+        val lon = longitude.toDoubleOrNull()
+        if (useCustomLocation && (lat == null || lon == null || lat !in -90.0..90.0 || lon !in -180.0..180.0)) {
+            status = "أدخل خط عرض بين -90 و90 وخط طول بين -180 و180."
+            return
+        }
+        prefs.edit().putString("city_id", cityId).putString("method", method)
+            .putString("custom_latitude", latitude.trim()).putString("custom_longitude", longitude.trim())
+            .putBoolean("use_custom_location", useCustomLocation).apply {
+                PrayerKey.values().forEach { putBoolean("enabled_${it.name}", enabled[it] ?: true) }
+            }.apply()
         PrayerReminderScheduler.scheduleAll(context)
         status = "تم حفظ الإعدادات وتحديث مواعيد التذكير."
     }
@@ -416,6 +435,14 @@ private fun SettingsScreen(padding: PaddingValues) {
                 PrayerCities.all.forEach { city -> DropdownMenuItem(text = { Text(city.name) }, onClick = { cityId = city.id; expandedCity = false }) }
             }
         }
+        Text("إحداثيات الموقع (اختياري)", color = Forest, fontWeight = FontWeight.Bold)
+        Text("يمكنك استخدام مدينة من القائمة أو إدخال إحداثيات موقعك يدوياً.", color = Color.Gray, fontSize = 12.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Checkbox(checked = useCustomLocation, onCheckedChange = { useCustomLocation = it })
+            Text("استخدام الإحداثيات اليدوية")
+        }
+        OutlinedTextField(value = latitude, onValueChange = { latitude = it }, label = { Text("خط العرض Latitude") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = useCustomLocation)
+        OutlinedTextField(value = longitude, onValueChange = { longitude = it }, label = { Text("خط الطول Longitude") }, modifier = Modifier.fillMaxWidth(), singleLine = true, enabled = useCustomLocation)
         Text("طريقة الحساب", color = Forest, fontWeight = FontWeight.Bold)
         Box {
             OutlinedButton(onClick = { expandedMethod = true }, modifier = Modifier.fillMaxWidth()) {
@@ -437,6 +464,12 @@ private fun SettingsScreen(padding: PaddingValues) {
         Button(onClick = { saveAndSchedule() }, modifier = Modifier.fillMaxWidth()) { Text("حفظ وجدولة التذكيرات") }
         if (Build.VERSION.SDK_INT >= 33) {
             OutlinedButton(onClick = { notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) }, modifier = Modifier.fillMaxWidth()) { Text("السماح بإشعارات التطبيق") }
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            OutlinedButton(onClick = {
+                val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + context.packageName))
+                runCatching { context.startActivity(intent) }.onFailure { status = "تعذر فتح إعداد المنبهات الدقيقة من الجهاز." }
+            }, modifier = Modifier.fillMaxWidth()) { Text("إدارة صلاحية المنبهات الدقيقة") }
         }
         Text(status, color = Color.Gray, fontSize = 12.sp, lineHeight = 20.sp)
         Text("ملاحظة: طريقة الحساب الجعفرية هنا إعداد أولي وليست اعتماداً موثقاً لطريقة السيد السيستاني. ينبغي مطابقة زوايا الفجر والمغرب والعشاء وتصحيحات المواقيت مع المصدر الشرعي المعتمد قبل اعتمادها.", color = Color(0xFF9A6A2D), fontSize = 12.sp, lineHeight = 20.sp)
