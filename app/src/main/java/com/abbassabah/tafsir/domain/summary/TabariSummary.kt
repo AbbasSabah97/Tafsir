@@ -5,10 +5,10 @@ package com.abbassabah.tafsir.domain.summary
  *
  * The summarizer does not generate or paraphrase religious content. It removes
  * explicit transmission chains, ranks explanatory sentences, preserves source
- * order, and enforces a strict 300-word ceiling.
+ * order, and enforces a strict 500-word ceiling.
  */
 object TabariSummary {
-    const val MAX_WORDS = 300
+    const val MAX_WORDS = 500
 
     private val sentenceSplit = Regex("(?<=[.!؟؛])\\s+|[\\r\\n]+")
     private val transmissionStart = Regex(
@@ -24,7 +24,7 @@ object TabariSummary {
     )
 
     fun summarize(source: String, maxWords: Int = MAX_WORDS): String {
-        require(maxWords in 1..MAX_WORDS) { "Summary limit must be between 1 and 300 words." }
+        require(maxWords in 1..MAX_WORDS) { "Summary limit must be between 1 and 500 words." }
         val normalized = source
             .replace(Regex("(?is)<(script|style)[^>]*>.*?</\\1>"), " ")
             .replace(Regex("(?i)<br\\s*/?>|</p>|</div>|</li>"), " ")
@@ -41,30 +41,24 @@ object TabariSummary {
             .distinct()
         if (candidates.isEmpty()) return ""
 
-        val ranked = candidates.withIndex()
-            .map { indexed ->
-                val score = explanatoryTerms.count { term -> indexed.value.contains(term) }
-                indexed to score
-            }
-            .sortedWith(compareByDescending<Pair<IndexedValue<String>, Int>> { it.second }
-                .thenBy { it.first.index })
+        // Prefer explanatory sentences, but preserve their original order.
+        // This keeps the result readable instead of presenting a ranked keyword list.
+        val rankedIndexes = candidates.withIndex()
+            .sortedWith(compareByDescending<IndexedValue<String>> { indexed ->
+                explanatoryTerms.count { term -> indexed.value.contains(term) }
+            }.thenBy { it.index })
+            .map { it.index }
+            .toSet()
 
-        val keepCount = maxOf(1, kotlin.math.ceil(candidates.size * 0.60).toInt())
-        val chosenIndexes = ranked.take(keepCount).map { it.first.index }.toSet()
-        val chosen = candidates.filterIndexed { index, _ -> index in chosenIndexes }
-
+        val selected = candidates.filterIndexed { index, _ -> index in rankedIndexes }
         val output = StringBuilder()
         var count = 0
-        for (sentence in chosen) {
-            val tokens = sentence.split(Regex("\\s+")).filter(String::isNotBlank)
-            if (tokens.isEmpty()) continue
-            val remaining = maxWords - count
-            if (remaining <= 0) break
-            val piece = if (tokens.size <= remaining) sentence
-                else tokens.take(remaining).joinToString(" ") + "…"
-            if (output.isNotEmpty()) output.append(' ')
-            output.append(piece)
-            count += minOf(tokens.size, remaining)
+        for (sentence in selected) {
+            val words = wordCount(sentence)
+            if (words == 0 || count + words > maxWords) continue
+            if (output.isNotEmpty()) output.append(" ")
+            output.append(sentence)
+            count += words
         }
         return output.toString().trim()
     }
