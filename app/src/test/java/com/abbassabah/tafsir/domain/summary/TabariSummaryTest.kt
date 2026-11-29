@@ -1,5 +1,6 @@
 package com.abbassabah.tafsir.domain.summary
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -15,6 +16,25 @@ class TabariSummaryTest {
         assertTrue(summary.contains("الدعاء والطاعة"))
     }
 
+    @Test fun removesNarratorAttributionEmbeddedInSentence() {
+        val source = "قال أبو جعفر: حدثني فلان عن مجاهد في معنى الآية. " +
+            "يعني بذلك توحيد الله وإفراده بالعبادة."
+        val summary = TabariSummary.summarize(source)
+        assertFalse(summary.contains("أبو جعفر"))
+        assertFalse(summary.contains("مجاهد"))
+        assertFalse(summary.contains("حدثني"))
+        assertTrue(summary.contains("توحيد الله"))
+    }
+
+    @Test fun selectsExplanatorySentencesInsteadOfReturningEntirePassage() {
+        val source = "وهذا كلام تمهيدي طويل لا يشرح المقصود مباشرة ولا يبين المراد من الآية. " +
+            "يعني بذلك إخلاص العبادة لله وحده. " +
+            "وهذا وصف آخر مطول لا يضيف معنى تفسيرياً واضحاً إلى الكلام السابق."
+        val summary = TabariSummary.summarize(source)
+        assertTrue(summary.contains("إخلاص العبادة"))
+        assertTrue(summary.split(Regex("\\s+")).size < source.split(Regex("\\s+")).size)
+    }
+
     @Test fun neverExceedsThreeHundredWords() {
         val source = (1..500).joinToString(" ") {
             "المعنى المقصود من هذه العبارة بيان الهداية والعمل الصالح."
@@ -23,12 +43,22 @@ class TabariSummaryTest {
         assertTrue(TabariSummary.wordCount(summary) <= 300)
     }
 
+    @Test fun customLimitIsRespectedAndCannotExceedThreeHundred() {
+        val source = (1..40).joinToString(" ") { "يعني بيان المعنى المقصود من الآية الكريمة." }
+        val summary = TabariSummary.summarize(source, 25)
+        assertTrue(TabariSummary.wordCount(summary) <= 25)
+        try {
+            TabariSummary.summarize(source, 301)
+            throw AssertionError("Expected max word validation")
+        } catch (_: IllegalArgumentException) { }
+    }
+
     @Test fun returnsEmptyWhenSourceContainsOnlyNarrationChain() {
         val source = "حدثنا فلان عن ابن عباس قال حدثنا راو آخر عن مجاهد."
         assertTrue(TabariSummary.summarize(source).isEmpty())
     }
 
     @Test fun blankInputProducesBlankSummary() {
-        assertTrue(TabariSummary.summarize("   ").isEmpty())
+        assertEquals("", TabariSummary.summarize("   "))
     }
 }
