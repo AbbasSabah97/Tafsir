@@ -36,6 +36,7 @@ import com.abbassabah.tafsir.data.local.entity.SurahEntity
 import com.abbassabah.tafsir.data.local.entity.TafsirTextEntity
 import com.abbassabah.tafsir.data.local.entity.ReadingProgressEntity
 import com.abbassabah.tafsir.data.local.entity.CompletedAyahEntity
+import com.abbassabah.tafsir.data.local.entity.FavoriteEntity
 import com.abbassabah.tafsir.data.repository.ReadingRepository
 import com.abbassabah.tafsir.prayer.PrayerCalculator
 import com.abbassabah.tafsir.prayer.PrayerSettings
@@ -95,6 +96,7 @@ private fun TafsirApp() {
     var selected by remember { mutableIntStateOf(0) }
     var refresh by remember { mutableIntStateOf(0) }
     var progress by remember { mutableStateOf<ReadingProgressEntity?>(null) }
+    var isFavorite by remember { mutableStateOf(false) }
     var ayah by remember { mutableStateOf<AyahEntity?>(null) }
     var surah by remember { mutableStateOf<SurahEntity?>(null) }
     var tafsir by remember { mutableStateOf<List<TafsirTextEntity>>(emptyList()) }
@@ -116,6 +118,7 @@ private fun TafsirApp() {
             surah = database.tafsirDao().getSurah(current.currentSurah)
             isGuidedAyah = true
             tafsir = repository.tafsir(current.currentSurah, current.currentAyah)
+            isFavorite = repository.isFavorite(current.currentSurah, current.currentAyah)
             errorMessage = null
         } catch (error: Exception) {
             errorMessage = error.message ?: "تعذر تحميل المحتوى المحلي"
@@ -125,15 +128,15 @@ private fun TafsirApp() {
 
     Scaffold(containerColor = Paper, bottomBar = {
         NavigationBar(containerColor = Color.White) {
-            val titles = listOf("الرئيسية", "القرآن", "السجل", "الإحصائيات", "الإعدادات")
-            val icons = listOf(Icons.Default.Home, Icons.Default.MenuBook, Icons.Default.History, Icons.Default.Insights, Icons.Default.Settings)
+            val titles = listOf("الرئيسية", "القرآن", "السجل", "الإحصائيات", "الإعدادات", "المفضلة")
+            val icons = listOf(Icons.Default.Home, Icons.Default.MenuBook, Icons.Default.History, Icons.Default.Insights, Icons.Default.Settings, Icons.Default.Bookmarks)
             titles.forEachIndexed { index, title ->
                 NavigationBarItem(selected = selected == index, onClick = { selected = index; if (index == 0) refresh++ }, icon = { Icon(icons[index], contentDescription = title) }, label = { Text(title, fontSize = 10.sp) })
             }
         }
     }) { padding ->
         when (selected) {
-            0 -> HomeScreen(padding, ayah, surah, tafsir, progress, isGuidedAyah, importMessage, errorMessage, onRestartJourney = {
+            0 -> HomeScreen(padding, ayah, surah, tafsir, progress, isGuidedAyah, importMessage, errorMessage, isFavorite, onToggleFavorite = {\n                scope.launch {\n                    val current = ayah ?: return@launch\n                    if (isFavorite) repository.removeFavorite(current.surahNumber, current.ayahNumber)\n                    else repository.addFavorite(current.surahNumber, current.ayahNumber)\n                    isFavorite = !isFavorite\n                }\n            }, onRestartJourney = {
                 scope.launch { if (repository.restartJourney()) refresh++ }
             }) {
                 scope.launch {
@@ -165,7 +168,7 @@ private fun TafsirApp() {
 private fun HomeScreen(
     padding: PaddingValues, ayah: AyahEntity?, surah: SurahEntity?,
     tafsir: List<TafsirTextEntity>, progress: ReadingProgressEntity?,
-    isGuidedAyah: Boolean, importMessage: String, errorMessage: String?, onRestartJourney: () -> Unit, onComplete: () -> Unit
+    isGuidedAyah: Boolean, importMessage: String, errorMessage: String?, isFavorite: Boolean, onToggleFavorite: () -> Unit, onRestartJourney: () -> Unit, onComplete: () -> Unit
 ) {
     val context = LocalContext.current
     val prayerPrefs = remember { context.getSharedPreferences(PrayerReminderScheduler.PREFS, android.content.Context.MODE_PRIVATE) }
@@ -197,6 +200,10 @@ private fun HomeScreen(
                     Text("سورة " + (surah?.nameArabic ?: "—") + " · الآية " + (ayah?.ayahNumber ?: "—"), color = Color.White, fontWeight = FontWeight.SemiBold)
                     Text(if (isGuidedAyah) "هذه آيتك ضمن مسار القراءة اليومي" else "تصفح حر — لا يؤثر في تقدمك اليومي", color = Color(0xFFDCE8DF), fontSize = 12.sp)
                     Text(ayah.textArabic, color = Color.White, fontSize = 25.sp, textAlign = TextAlign.Center, lineHeight = 44.sp)
+                    TextButton(onClick = onToggleFavorite) {
+                        Icon(if (isFavorite) Icons.Default.Bookmark else Icons.Default.BookmarkBorder, contentDescription = "المفضلة", tint = Gold)
+                        Text(if (isFavorite) "إزالة من المفضلة" else "إضافة إلى المفضلة", color = Color.White)
+                    }
                     Text("إنجاز اليوم: " + progress.completedToday + " / 5", color = Color(0xFFDCE8DF))
                     if (progress.journeyCompleted) {
                         Text("أتممت قراءة القرآن الكريم كاملاً. تقبل الله منك.", color = Color(0xFFDCE8DF), textAlign = TextAlign.Center)
@@ -524,6 +531,49 @@ private fun StatCard(label: String, value: String) {
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(label, color = Color.Gray, fontSize = 13.sp)
             Text(value, color = Forest, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun FavoritesScreen(padding: PaddingValues, repository: ReadingRepository, onSelect: (Int, Int) -> Unit) {
+    var favorites by remember { mutableStateOf(emptyList<FavoriteEntity>()) }
+    var ayahTexts by remember { mutableStateOf<Map<Pair<Int, Int>, String>>(emptyMap()) }
+    var surahNames by remember { mutableStateOf<Map<Int, String>>(emptyMap()) }
+    suspend fun reload() {
+        favorites = repository.favorites()
+        surahNames = repository.surahs().associate { it.number to it.nameArabic }
+        ayahTexts = favorites.mapNotNull { item ->
+            repository.browseAyah(item.surahNumber, item.ayahNumber)?.let {
+                (item.surahNumber to item.ayahNumber) to it.textArabic
+            }
+        }.toMap()
+    }
+    LaunchedEffect(Unit) { reload() }
+    Column(Modifier.fillMaxSize().padding(padding).padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text("الآيات المفضلة", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Forest)
+        if (favorites.isEmpty()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text("لم تضف آيات إلى المفضلة بعد.", color = Color.Gray) }
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(favorites, key = { it.surahNumber * 1000 + it.ayahNumber }) { item ->
+                    Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("سورة ${surahNames[item.surahNumber] ?: item.surahNumber} · الآية ${item.ayahNumber}", color = Forest, fontWeight = FontWeight.Bold)
+                            Text(ayahTexts[item.surahNumber to item.ayahNumber] ?: "", color = Ink, fontSize = 20.sp, lineHeight = 34.sp)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(onClick = { onSelect(item.surahNumber, item.ayahNumber) }) { Text("عرض الآية") }
+                                TextButton(onClick = {
+                                    kotlinx.coroutines.MainScope().launch {
+                                        repository.removeFavorite(item.surahNumber, item.ayahNumber)
+                                        reload()
+                                    }
+                                }) { Text("إزالة") }
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }
