@@ -117,6 +117,12 @@ def main():
     tafsir = {}
     collect_tafsir(payload, tafsir)
     if not tafsir:
+        print("Unrecognized Quranpedia JSON root:", type(payload).__name__, flush=True)
+        if isinstance(payload, dict):
+            print("Root keys:", list(payload.keys())[:40], flush=True)
+            print("Root sample:", json.dumps(payload, ensure_ascii=False)[:5000], flush=True)
+        elif isinstance(payload, list) and payload:
+            print("First record:", json.dumps(payload[0], ensure_ascii=False)[:5000], flush=True)
         raise ValueError("Could not recognize Quranpedia book-4 content schema; refusing to package unparsed tafsir.")
     entries = [{"surah":s,"ayah":a,"text":"\n\n".join(parts)}
                for (s,a),parts in sorted(tafsir.items())]
