@@ -273,7 +273,7 @@ private fun TabariSummaryCard(items: List<TafsirTextEntity>, surah: SurahEntity?
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text("ملخص تفسير الطبري", fontWeight = FontWeight.Bold, fontSize = 19.sp, color = Forest)
-            Text("خلاصة موجزة من النص التفسيري المضمّن، دون أسانيد الروايات وأسماء ناقليها.", color = Color.Gray, fontSize = 12.sp)
+            Text("شرح موجز ومترابط لمعاني الآية من تفسير الطبري، بعد استبعاد أسانيد الروايات وأسماء ناقليها.", color = Color.Gray, fontSize = 12.sp)
             val summary = remember(items) {
                 com.abbassabah.tafsir.domain.summary.TabariSummary.summarize(
                     items.joinToString("\n\n") { readableTafsir(it.text) }
@@ -283,7 +283,7 @@ private fun TabariSummaryCard(items: List<TafsirTextEntity>, surah: SurahEntity?
                 Text("لا يتوفر في النص المستورد مقطع تفسيري مناسب للتلخيص بعد استبعاد أسانيد الروايات.", color = Ink, fontSize = 14.sp)
             } else {
                 Text(summary, color = Ink, fontSize = 15.sp, lineHeight = 29.sp, textAlign = TextAlign.Right)
-                Text("عدد الكلمات: ${com.abbassabah.tafsir.domain.summary.TabariSummary.wordCount(summary)} / 300",
+                Text("عدد الكلمات: ${com.abbassabah.tafsir.domain.summary.TabariSummary.wordCount(summary)} / 500",
                     color = Color.Gray, fontSize = 11.sp)
             }
             Text("مكان نزول السورة: " + revelationLabel(surah?.revelationType ?: "unknown"),
