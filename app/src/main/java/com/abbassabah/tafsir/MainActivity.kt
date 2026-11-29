@@ -133,7 +133,9 @@ private fun TafsirApp() {
         }
     }) { padding ->
         when (selected) {
-            0 -> HomeScreen(padding, ayah, surah, tafsir, progress, isGuidedAyah, importMessage, errorMessage) {
+            0 -> HomeScreen(padding, ayah, surah, tafsir, progress, isGuidedAyah, importMessage, errorMessage, onRestartJourney = {
+                scope.launch { if (repository.restartJourney()) refresh++ }
+            }) {
                 scope.launch {
                     try {
                         check(isGuidedAyah) { "التصفح الحر لا يغيّر مسار القراءة اليومية." }
@@ -163,7 +165,7 @@ private fun TafsirApp() {
 private fun HomeScreen(
     padding: PaddingValues, ayah: AyahEntity?, surah: SurahEntity?,
     tafsir: List<TafsirTextEntity>, progress: ReadingProgressEntity?,
-    isGuidedAyah: Boolean, importMessage: String, errorMessage: String?, onComplete: () -> Unit
+    isGuidedAyah: Boolean, importMessage: String, errorMessage: String?, onRestartJourney: () -> Unit, onComplete: () -> Unit
 ) {
     val prayerSchedule = remember { PrayerCalculator.schedule(LocalDate.now(), 32.4721, 44.4217, ZoneId.of("Asia/Baghdad"), PrayerSettings.hillaDefaults()) }
     val timeFormatter = remember { DateTimeFormatter.ofPattern("hh:mm a") }
@@ -183,6 +185,12 @@ private fun HomeScreen(
                     Text(if (isGuidedAyah) "هذه آيتك ضمن مسار القراءة اليومي" else "تصفح حر — لا يؤثر في تقدمك اليومي", color = Color(0xFFDCE8DF), fontSize = 12.sp)
                     Text(ayah.textArabic, color = Color.White, fontSize = 25.sp, textAlign = TextAlign.Center, lineHeight = 44.sp)
                     Text("إنجاز اليوم: " + progress.completedToday + " / 5", color = Color(0xFFDCE8DF))
+                    if (progress.journeyCompleted) {
+                        Text("أتممت قراءة القرآن الكريم كاملاً. تقبل الله منك.", color = Color(0xFFDCE8DF), textAlign = TextAlign.Center)
+                        Button(onClick = onRestartJourney, colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Ink)) {
+                            Text("بدء رحلة جديدة")
+                        }
+                    }
                     Button(
                         onClick = onComplete,
                         enabled = isGuidedAyah && progress.completedToday < 5 && !progress.journeyCompleted,
