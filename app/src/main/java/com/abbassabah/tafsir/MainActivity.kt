@@ -1,8 +1,12 @@
 package com.abbassabah.tafsir
 
 import android.os.Bundle
+import android.os.Build
+import android.Manifest
 import android.text.Html
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -35,6 +39,9 @@ import com.abbassabah.tafsir.data.local.entity.CompletedAyahEntity
 import com.abbassabah.tafsir.data.repository.ReadingRepository
 import com.abbassabah.tafsir.prayer.PrayerCalculator
 import com.abbassabah.tafsir.prayer.PrayerSettings
+import com.abbassabah.tafsir.prayer.PrayerCities
+import com.abbassabah.tafsir.prayer.PrayerKey
+import com.abbassabah.tafsir.prayer.PrayerReminderScheduler
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -102,6 +109,7 @@ private fun TafsirApp() {
                 ImportResult.AlreadyImported -> "المحتوى متاح محلياً"
                 is ImportResult.Imported -> "اكتمل استيراد ${result.ayahs} آية و${result.tafsirAyahs} موضعاً من تفسير الطبري"
             }
+            PrayerReminderScheduler.scheduleAll(context)
             progress = repository.getOrCreateProgress()
             val current = progress!!
             ayah = repository.browseAyah(current.currentSurah, current.currentAyah)
@@ -146,7 +154,7 @@ private fun TafsirApp() {
             }
             2 -> HistoryScreen(padding, repository) { refresh++ }
             3 -> StatisticsScreen(padding, repository, progress)
-            else -> SimpleScreen(padding, "الإعدادات", "الموقع: الحلة، بابل\nالمحتوى: متاح دون إنترنت")
+            else -> SettingsScreen(padding)
         }
     }
 }
@@ -329,10 +337,59 @@ private fun revelationLabel(value: String): String = when (value.lowercase()) {
 }
 
 @Composable
-private fun SimpleScreen(padding: PaddingValues, title: String, description: String) {
-    Column(Modifier.fillMaxSize().padding(padding).padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text(title, fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Forest)
-        Text(description, fontSize = 15.sp, lineHeight = 26.sp, color = Ink)
+private fun SettingsScreen(padding: PaddingValues) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences(PrayerReminderScheduler.PREFS, android.content.Context.MODE_PRIVATE) }
+    var cityId by remember { mutableStateOf(prefs.getString("city_id", "hilla") ?: "hilla") }
+    var method by remember { mutableStateOf(prefs.getString("method", "jafari") ?: "jafari") }
+    var enabled by remember { mutableStateOf(PrayerKey.values().associateWith { prefs.getBoolean("enabled_${it.name}", true) }) }
+    var expandedCity by remember { mutableStateOf(false) }
+    var expandedMethod by remember { mutableStateOf(false) }
+    var status by remember { mutableStateOf("تُجدول التذكيرات حسب المواقيت المحسوبة، دون تعويض الإشعارات الفائتة.") }
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        status = if (granted) "تم السماح بالإشعارات." else "الإشعارات متوقفة حتى تمنح التطبيق الإذن."
+    }
+    fun saveAndSchedule() {
+        prefs.edit().putString("city_id", cityId).putString("method", method).apply {
+            PrayerKey.values().forEach { putBoolean("enabled_${it.name}", enabled[it] ?: true) }
+        }.apply()
+        PrayerReminderScheduler.scheduleAll(context)
+        status = "تم حفظ الإعدادات وتحديث مواعيد التذكير."
+    }
+    Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Text("الإعدادات", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Forest)
+        Text("الموقع", color = Forest, fontWeight = FontWeight.Bold)
+        Box {
+            OutlinedButton(onClick = { expandedCity = true }, modifier = Modifier.fillMaxWidth()) { Text(PrayerCities.byId(cityId)?.name ?: "الحلة") }
+            DropdownMenu(expanded = expandedCity, onDismissRequest = { expandedCity = false }) {
+                PrayerCities.all.forEach { city -> DropdownMenuItem(text = { Text(city.name) }, onClick = { cityId = city.id; expandedCity = false }) }
+            }
+        }
+        Text("طريقة الحساب", color = Forest, fontWeight = FontWeight.Bold)
+        Box {
+            OutlinedButton(onClick = { expandedMethod = true }, modifier = Modifier.fillMaxWidth()) {
+                Text(when (method) { "jafari" -> "جعفري — إعدادات أولية"; "tehran" -> "طهران"; "mwl" -> "رابطة العالم الإسلامي"; "umm" -> "أم القرى"; "karachi" -> "كراتشي"; else -> "جعفري — إعدادات أولية" })
+            }
+            DropdownMenu(expanded = expandedMethod, onDismissRequest = { expandedMethod = false }) {
+                listOf("jafari" to "جعفري — إعدادات أولية", "tehran" to "طهران", "mwl" to "رابطة العالم الإسلامي", "umm" to "أم القرى", "karachi" to "كراتشي").forEach { (id, label) ->
+                    DropdownMenuItem(text = { Text(label) }, onClick = { method = id; expandedMethod = false })
+                }
+            }
+        }
+        Text("تذكيرات الصلوات", color = Forest, fontWeight = FontWeight.Bold)
+        PrayerKey.values().forEach { prayer ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text(prayer.title, color = Ink)
+                Switch(checked = enabled[prayer] ?: true, onCheckedChange = { enabled = enabled + (prayer to it) })
+            }
+        }
+        Button(onClick = { saveAndSchedule() }, modifier = Modifier.fillMaxWidth()) { Text("حفظ وجدولة التذكيرات") }
+        if (Build.VERSION.SDK_INT >= 33) {
+            OutlinedButton(onClick = { notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS) }, modifier = Modifier.fillMaxWidth()) { Text("السماح بإشعارات التطبيق") }
+        }
+        Text(status, color = Color.Gray, fontSize = 12.sp, lineHeight = 20.sp)
+        Text("ملاحظة: طريقة الحساب الجعفرية هنا إعداد أولي وليست اعتماداً موثقاً لطريقة السيد السيستاني. ينبغي مطابقة زوايا الفجر والمغرب والعشاء وتصحيحات المواقيت مع المصدر الشرعي المعتمد قبل اعتمادها.", color = Color(0xFF9A6A2D), fontSize = 12.sp, lineHeight = 20.sp)
+        Text("المحتوى القرآني والتفسير يُخزّنان محلياً بعد الاستيراد، ويعملان دون اتصال.", color = Color.Gray, fontSize = 12.sp)
     }
 }
 
