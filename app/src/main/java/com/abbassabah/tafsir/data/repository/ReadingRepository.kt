@@ -1,6 +1,7 @@
 package com.abbassabah.tafsir.data.repository
 
 import androidx.room.withTransaction
+import com.abbassabah.tafsir.data.TafsirCatalog
 import com.abbassabah.tafsir.data.local.TafsirDatabase
 import com.abbassabah.tafsir.data.local.entity.CompletedAyahEntity
 import com.abbassabah.tafsir.data.local.entity.FavoriteEntity
@@ -95,6 +96,6 @@ class ReadingRepository(private val database: TafsirDatabase) {
     suspend fun isFavorite(surah: Int, ayah: Int) = dao.isFavorite(surah, ayah)
     suspend fun completedCount(today: LocalDate = LocalDate.now()) = dao.completedCountForDate(today.toString())
     suspend fun totalCompleted() = dao.totalCompletedCount()
-    suspend fun tafsirSources() = dao.getTafsirSources()
-    suspend fun tafsir(surah: Int, ayah: Int) = dao.getTafsir(surah, ayah)
+    suspend fun tafsirSources() = dao.getTafsirSources().filter { it.id == TafsirCatalog.TABARI_SOURCE_ID }
+    suspend fun tafsir(surah: Int, ayah: Int) = dao.getTafsir(surah, ayah).filter { it.sourceId == TafsirCatalog.TABARI_SOURCE_ID }
 }
