@@ -69,6 +69,9 @@ object TabariSummary {
             val reportBoundary = Regex("(?:قال|وقال)\\s*[:：،]").findAll(text).lastOrNull()
             if (reportBoundary != null) {
                 text = text.substring(reportBoundary.range.last + 1).trim()
+                // Keep the post-chain text only when it is clearly an
+                // explanatory statement, not an unqualified quoted report.
+                if (explanatoryTerms.none(text::contains)) return null
             } else {
                 return null
             }
