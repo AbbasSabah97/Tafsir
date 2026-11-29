@@ -180,6 +180,9 @@ def main():
     if isinstance(payload, dict):
         print(f"Quranpedia dump root keys: {list(payload.keys())[:20]}", flush=True)
         print(f"Quranpedia top-level content type/count: {type(payload.get('content')).__name__}/{len(payload.get('content', [])) if isinstance(payload.get('content'), list) else 'n/a'}", flush=True)
+        print(f"Quranpedia ayahs type/count: {type(payload.get('ayahs')).__name__}/{len(payload.get('ayahs', [])) if isinstance(payload.get('ayahs'), list) else 'n/a'}", flush=True)
+        if isinstance(payload.get("ayahs"), list):
+            print("Quranpedia first ayah-row samples: " + json.dumps(payload["ayahs"][:3], ensure_ascii=False)[:5000], flush=True)
         if isinstance(payload.get("content"), list):
             print("Quranpedia first content samples: " + json.dumps(payload["content"][:3], ensure_ascii=False)[:3500], flush=True)
     elif isinstance(payload, list):
