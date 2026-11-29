@@ -208,7 +208,7 @@ private fun HomeScreen(
         enabled = PrayerKey.values().associateWith { prayerPrefs.getBoolean("enabled_${it.name}", true) },
         offsets = PrayerKey.values().associateWith { prayerPrefs.getInt("offset_${it.name}", 0) }
     )
-    val prayerSchedule = remember(cityId, method, latitude, longitude, prayerSettings.offsets) {
+    val prayerSchedule = remember(cityId, method, latitude, longitude, prayerSettings) {
         PrayerCalculator.schedule(LocalDate.now(ZoneId.of("Asia/Baghdad")), latitude, longitude, ZoneId.of("Asia/Baghdad"), prayerSettings)
     }
     val timeFormatter = remember { DateTimeFormatter.ofPattern("hh:mm a") }
