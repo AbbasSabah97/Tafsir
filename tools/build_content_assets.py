@@ -177,6 +177,14 @@ def main():
     raw = gzip.decompress(compressed)
     payload = json.loads(raw.decode("utf-8"))
     tafsir = {}
+    if isinstance(payload, dict):
+        print(f"Quranpedia dump root keys: {list(payload.keys())[:20]}", flush=True)
+        print(f"Quranpedia top-level content type/count: {type(payload.get('content')).__name__}/{len(payload.get('content', [])) if isinstance(payload.get('content'), list) else 'n/a'}", flush=True)
+        if isinstance(payload.get("content"), list):
+            print("Quranpedia first content samples: " + json.dumps(payload["content"][:3], ensure_ascii=False)[:3500], flush=True)
+    elif isinstance(payload, list):
+        print(f"Quranpedia dump root list count: {len(payload)}", flush=True)
+        print("Quranpedia first samples: " + json.dumps(payload[:3], ensure_ascii=False)[:3500], flush=True)
     collect_tafsir(payload, tafsir)
     if not tafsir:
         print("Unrecognized Quranpedia JSON root:", type(payload).__name__, flush=True)
