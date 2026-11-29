@@ -19,7 +19,14 @@ object TabariSummary {
         "^(?:و)?(?:قال|وقال)\\s+(?:أبو جعفر|ابن جرير|ابن عباس|ابن مسعود|ابن عمر|أبو هريرة|أم سلمة|علي بن أبي طالب|مجاهد|قتادة|عكرمة|الحسن البصري|السدي|الضحاك|الشعبي)\\s*[:：،]\\s*"
     )
     private val chainMarker = Regex(
-        "(?:حدثنا|حدثني|أخبرنا|أخبرني|أنبأنا|نبأنا|ثنا|سمعت|سألت|من رواية)\\s+"
+        "(?:حدثنا|حدثني|أخبرنا|أخبرني|أنبأنا|نبأنا|ثنا|سمعت|سألت|من رواية|(?:رُوي|روي|روى|يُروى)\\s+عن)\\s*"
+    )
+    // Catch unfamiliar narrator names after the isnad preposition, not only
+    // the small set of famous transmitters. Common non-person objects are
+    // excluded so explanatory phrases such as "عن معنى الآية" survive.
+    private val genericNarratorAfterAn = Regex(
+        "(?:^|[،؛: ]+)عن\\s+(?!(?:الله|الآية|الآيات|ذلك|هذا|هذه|معنى|تأويل|قوله|القول|القرآن|رسول الله|النبي)\\b)" +
+            "[\\u0621-\\u064A]{2,}(?:\\s+(?:(?:بن|ابن|أبي|أبو|عبد|بنت|أم)\\s+)?[\\u0621-\\u064A]{2,}){0,3}"
     )
     private val narratorAfterAn = Regex(
         "(?:^|[،؛: ]+)عن\\s+(?:ابن|أبي|أبو|أم|عبد الله|عمر بن|علي بن|عثمان بن|أنس بن|جابر بن|عائشة|الحسن|قتادة|مجاهد|السدي|عكرمة|الضحاك|الشعبي)\\b"
@@ -100,7 +107,7 @@ object TabariSummary {
         // Keeping text after the last "قال" can accidentally retain a narrator's
         // quoted report and make it look like the exegete's own conclusion.
         if (transmissionLead.containsMatchIn(text) || chainMarker.containsMatchIn(text) ||
-            narratorAfterAn.containsMatchIn(text)) return null
+            narratorAfterAn.containsMatchIn(text) || genericNarratorAfterAn.containsMatchIn(text)) return null
 
         // Strip the exegete's own recurring attribution label, then discard
         // other named-speaker attributions. Names in the body (prophets,
