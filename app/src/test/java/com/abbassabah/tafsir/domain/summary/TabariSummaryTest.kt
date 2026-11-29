@@ -114,7 +114,7 @@ class TabariSummaryTest {
 
 
     @Test fun keepsProphetAndNarrativeSubjectsAfterAn() {
-        val source = "يعني خبر موسى عليه السلام مع فرعون وما جرى بينهما. " +
+        val source = "يعني خبراً عن موسى عليه السلام مع فرعون وما جرى بينهما. " +
             "والمقصود بيان ما جرى بين إبراهيم وقومه."
         val summary = TabariSummary.summarize(source)
         assertTrue(summary.contains("موسى"))
