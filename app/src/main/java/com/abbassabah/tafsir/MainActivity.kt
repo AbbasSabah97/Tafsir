@@ -143,8 +143,8 @@ private fun TafsirApp() {
                     selected = 0
                 }
             }
-            2 -> SimpleScreen(padding, "سجل القراءة", "يُحفظ سجل الآيات المكتملة محلياً على جهازك.")
-            3 -> SimpleScreen(padding, "إحصائيات القراءة", "إنجاز اليوم: " + (progress?.completedToday ?: 0) + " / 5")
+            2 -> HistoryScreen(padding, repository)
+            3 -> StatisticsScreen(padding, repository, progress)
             else -> SimpleScreen(padding, "الإعدادات", "الموقع: الحلة، بابل\nالمحتوى: متاح دون إنترنت")
         }
     }
@@ -206,33 +206,22 @@ private fun TabariSummaryCard(items: List<TafsirTextEntity>, surah: SurahEntity?
     Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
         Column(
             Modifier.fillMaxWidth().padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("التفسير المختصر", fontWeight = FontWeight.Bold, fontSize = 19.sp, color = Forest)
-            Text("من تفسير الإمام الطبري", color = Color.Gray, fontSize = 12.sp)
+            Text("تفسير الطبري", fontWeight = FontWeight.Bold, fontSize = 19.sp, color = Forest)
+            Text("جامع البيان عن تأويل آي القرآن — محمد بن جرير الطبري", color = Color.Gray, fontSize = 12.sp)
             val plain = remember(items) {
-                items.joinToString("\n\n") { readableTafsir(it.text) }
-                    .replace(Regex("\\s+"), " ").trim()
+                items.joinToString("\n\n") { readableTafsir(it.text) }.trim()
             }
-            InfoSection(
-                "سبب نزول الآية",
-                extractAsbabAlNuzul(plain)
-            )
-            InfoSection(
-                "مكان نزول السورة",
-                revelationLabel(surah?.revelationType ?: "unknown")
-                    .let { if (it == "غير محدد") "لم تتوفر معلومة موثقة عن مكان النزول." else it }
-            )
-            InfoSection(
-                "ملخص تفسير الآية",
-                if (plain.isBlank()) "لا يتوفر نص تفسيري لهذه الآية في النسخة المحلية."
-                else conciseTabariExcerpt(plain)
-            )
-            Text(
-                "المصدر: جامع البيان عن تأويل آي القرآن — محمد بن جرير الطبري. " +
-                    "المعروض خلاصة نصية موجزة، وليس نقلاً حرفياً كاملاً.",
-                color = Color.Gray, fontSize = 11.sp, textAlign = TextAlign.Right
-            )
+            if (plain.isBlank()) {
+                Text("لا يتوفر نص تفسيري لهذه الآية في النسخة المحلية.", color = Ink, fontSize = 14.sp)
+            } else {
+                Text(plain, color = Ink, fontSize = 15.sp, lineHeight = 29.sp, textAlign = TextAlign.Right)
+            }
+            Text("مكان نزول السورة: " + revelationLabel(surah?.revelationType ?: "unknown"),
+                color = Color.Gray, fontSize = 11.sp)
+            Text("النص المعروض من مصدر الطبري المضمّن، دون إنشاء ملخص تفسيري آلي.",
+                color = Color.Gray, fontSize = 11.sp)
         }
     }
 }
@@ -343,5 +332,73 @@ private fun SimpleScreen(padding: PaddingValues, title: String, description: Str
     Column(Modifier.fillMaxSize().padding(padding).padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text(title, fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Forest)
         Text(description, fontSize = 15.sp, lineHeight = 26.sp, color = Ink)
+    }
+}
+
+
+@Composable
+private fun HistoryScreen(padding: PaddingValues, repository: ReadingRepository) {
+    var records by remember { mutableStateOf(emptyList<ReadingProgressEntity>()) }
+    var surahs by remember { mutableStateOf(emptyList<SurahEntity>()) }
+    LaunchedEffect(Unit) {
+        records = repository.history()
+        surahs = repository.surahs()
+    }
+    val names = remember(surahs) { surahs.associate { it.number to it.nameArabic } }
+    Column(Modifier.fillMaxSize().padding(padding).padding(20.dp)) {
+        Text("سجل القراءة", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Forest)
+        Text("الآيات التي أكملت قراءتها محفوظة على هذا الجهاز.", color = Color.Gray, fontSize = 13.sp)
+        Spacer(Modifier.height(12.dp))
+        if (records.isEmpty()) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Text("لا توجد قراءات مكتملة حتى الآن.", color = Color.Gray)
+            }
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(records, key = { it.id }) { item ->
+                    Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+                        Row(Modifier.fillMaxWidth().padding(14.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column {
+                                Text("سورة " + (names[item.surahNumber] ?: item.surahNumber.toString()), color = Forest, fontWeight = FontWeight.Bold)
+                                Text("الآية ${item.ayahNumber} · الرحلة ${item.journeyNumber}", color = Ink, fontSize = 13.sp)
+                            }
+                            Text(item.completedDate, color = Color.Gray, fontSize = 12.sp)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatisticsScreen(
+    padding: PaddingValues,
+    repository: ReadingRepository,
+    progress: ReadingProgressEntity?
+) {
+    var total by remember { mutableIntStateOf(0) }
+    var today by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        total = repository.totalCompleted()
+        today = repository.completedCount()
+    }
+    Column(Modifier.fillMaxSize().padding(padding).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("إحصائيات القراءة", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Forest)
+        StatCard("إنجاز اليوم", "${progress?.completedToday ?: today} / 5")
+        StatCard("إجمالي الآيات المكتملة", total.toString())
+        StatCard("رقم الرحلة الحالية", (progress?.journeyNumber ?: 1).toString())
+        StatCard("موضع القراءة الحالي", "سورة ${progress?.currentSurah ?: 1} · الآية ${progress?.currentAyah ?: 1}")
+        StatCard("حالة الرحلة", if (progress?.journeyCompleted == true) "مكتملة" else "مستمرة")
+    }
+}
+
+@Composable
+private fun StatCard(label: String, value: String) {
+    Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text(label, color = Color.Gray, fontSize = 13.sp)
+            Text(value, color = Forest, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        }
     }
 }
