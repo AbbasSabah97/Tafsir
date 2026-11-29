@@ -17,6 +17,11 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.abbassabah.tafsir.prayer.PrayerCalculator
+import com.abbassabah.tafsir.prayer.PrayerSettings
+import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 
 private val Forest = Color(0xFF315B4B)
 private val Paper = Color(0xFFF7F5EF)
@@ -58,6 +63,8 @@ private fun TafsirApp() {
 
 @Composable
 private fun HomeScreen(padding: PaddingValues, completed: Boolean, onComplete: () -> Unit) {
+    val prayerSchedule = remember { PrayerCalculator.schedule(LocalDate.now(), 32.4721, 44.4217, ZoneId.of("Asia/Baghdad"), PrayerSettings.hillaDefaults()) }
+    val timeFormatter = remember { DateTimeFormatter.ofPattern("hh:mm a") }
     Column(Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(20.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Column { Text("السلام عليكم", color = Forest, fontSize = 14.sp); Text("رحلتك مع القرآن", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold) }
@@ -84,8 +91,17 @@ private fun HomeScreen(padding: PaddingValues, completed: Boolean, onComplete: (
         Card(colors = CardDefaults.cardColors(containerColor = Color.White)) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("الحلة، بابل", color = Forest, fontWeight = FontWeight.SemiBold)
-                Text("ستظهر المواقيت المحسوبة من محرك My-Prayer بعد دمجه والتحقق منه.", color = Color.Gray, fontSize = 12.sp)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { listOf("الفجر", "الظهر", "العصر", "المغرب", "العشاء").forEach { Text(it, fontSize = 11.sp, color = Ink) } }
+                if (prayerSchedule == null) {
+                    Text("تعذر حساب المواقيت لهذا اليوم.", color = Color.Gray, fontSize = 12.sp)
+                } else {
+                    prayerSchedule.prayers.forEach { entry ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(entry.prayer.title, color = Ink, fontSize = 13.sp)
+                            Text(entry.time.format(timeFormatter), color = Forest, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
+                        }
+                    }
+                    Text("الحساب الفلكي من محرك My-Prayer · الحلة · Asia/Baghdad", color = Color.Gray, fontSize = 10.sp)
+                }
             }
         }
         Text("التذكير القادم", fontWeight = FontWeight.Bold, fontSize = 18.sp)
