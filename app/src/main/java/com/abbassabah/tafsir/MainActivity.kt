@@ -144,7 +144,7 @@ private fun TafsirApp() {
                     selected = 0
                 }
             }
-            2 -> HistoryScreen(padding, repository)
+            2 -> HistoryScreen(padding, repository) { refresh++ }
             3 -> StatisticsScreen(padding, repository, progress)
             else -> SimpleScreen(padding, "الإعدادات", "الموقع: الحلة، بابل\nالمحتوى: متاح دون إنترنت")
         }
@@ -338,18 +338,31 @@ private fun SimpleScreen(padding: PaddingValues, title: String, description: Str
 
 
 @Composable
-private fun HistoryScreen(padding: PaddingValues, repository: ReadingRepository) {
+private fun HistoryScreen(padding: PaddingValues, repository: ReadingRepository, onChanged: () -> Unit) {
     var records by remember { mutableStateOf(emptyList<CompletedAyahEntity>()) }
     var surahs by remember { mutableStateOf(emptyList<SurahEntity>()) }
-    LaunchedEffect(Unit) {
+    var showUndoDialog by remember { mutableStateOf(false) }
+    var undoMessage by remember { mutableStateOf<String?>(null) }
+    var busy by remember { mutableStateOf(false) }
+
+    suspend fun reload() {
         records = repository.history()
         surahs = repository.surahs()
     }
+    LaunchedEffect(Unit) { reload() }
     val names = remember(surahs) { surahs.associate { it.number to it.nameArabic } }
-    Column(Modifier.fillMaxSize().padding(padding).padding(20.dp)) {
+
+    Column(Modifier.fillMaxSize().padding(padding).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("سجل القراءة", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = Forest)
         Text("الآيات التي أكملت قراءتها محفوظة على هذا الجهاز.", color = Color.Gray, fontSize = 13.sp)
-        Spacer(Modifier.height(12.dp))
+        if (records.isNotEmpty()) {
+            OutlinedButton(
+                onClick = { showUndoDialog = true },
+                enabled = !busy,
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("التراجع عن آخر إكمال") }
+        }
+        undoMessage?.let { Text(it, color = Forest, fontSize = 13.sp) }
         if (records.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Text("لا توجد قراءات مكتملة حتى الآن.", color = Color.Gray)
@@ -369,6 +382,38 @@ private fun HistoryScreen(padding: PaddingValues, repository: ReadingRepository)
                 }
             }
         }
+    }
+
+    if (showUndoDialog) {
+        AlertDialog(
+            onDismissRequest = { if (!busy) showUndoDialog = false },
+            title = { Text("تأكيد التراجع") },
+            text = { Text("سيتم حذف آخر إكمال من سجل الرحلة وإعادة موضع القراءة إلى الآية التي تم التراجع عنها. هل تريد المتابعة؟") },
+            confirmButton = {
+                TextButton(
+                    enabled = !busy,
+                    onClick = {
+                        busy = true
+                        kotlinx.coroutines.MainScope().launch {
+                            try {
+                                val undone = repository.undoLastCompletion()
+                                reload()
+                                undoMessage = if (undone) "تم التراجع عن آخر إكمال." else "لا يوجد إكمال يمكن التراجع عنه."
+                                if (undone) onChanged()
+                            } catch (error: Exception) {
+                                undoMessage = error.message ?: "تعذر التراجع عن الإكمال."
+                            } finally {
+                                busy = false
+                                showUndoDialog = false
+                            }
+                        }
+                    }
+                ) { Text("تأكيد التراجع") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showUndoDialog = false }, enabled = !busy) { Text("إلغاء") }
+            }
+        )
     }
 }
 
