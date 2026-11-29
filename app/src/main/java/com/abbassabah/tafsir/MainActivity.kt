@@ -267,7 +267,7 @@ private fun HomeScreen(
 
 @Composable
 private fun TabariSummaryCard(items: List<TafsirTextEntity>, surah: SurahEntity?) {
-    val sourceText = remember(items) { items.joinToString("\\n\\n") { readableTafsir(it.text) } }
+    val sourceText = remember(items) { items.joinToString("\n\n") { readableTafsir(it.text) } }
     val summary = remember(sourceText) {
         com.abbassabah.tafsir.domain.summary.TabariSummary.summarize(sourceText)
     }
