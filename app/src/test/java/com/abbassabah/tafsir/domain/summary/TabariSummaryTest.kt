@@ -6,7 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TabariSummaryTest {
-    @Test fun removesNarrationChainsAndTransmitterNames() {
+    @Test fun removesNarrationChainButKeepsExplanationAfterQala() {
         val source = "حدثنا فلان عن ابن عباس قال: معنى الآية هو إخلاص العبادة لله تعالى. " +
             "والمراد أن يخص الإنسان ربه بالدعاء والطاعة."
         val summary = TabariSummary.summarize(source)
@@ -32,7 +32,7 @@ class TabariSummaryTest {
             "وهذا وصف آخر مطول لا يضيف معنى تفسيرياً واضحاً إلى الكلام السابق."
         val summary = TabariSummary.summarize(source)
         assertTrue(summary.contains("إخلاص العبادة"))
-        assertTrue(summary.split(Regex("\\s+")).size < source.split(Regex("\\s+")).size)
+        assertTrue(TabariSummary.wordCount(summary) < TabariSummary.wordCount(source))
     }
 
     @Test fun neverExceedsThreeHundredWords() {
