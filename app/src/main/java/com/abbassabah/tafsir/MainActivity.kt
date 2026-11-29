@@ -90,6 +90,7 @@ private fun TafsirApp() {
     var ayah by remember { mutableStateOf<AyahEntity?>(null) }
     var surah by remember { mutableStateOf<SurahEntity?>(null) }
     var tafsir by remember { mutableStateOf<List<TafsirTextEntity>>(emptyList()) }
+    var isGuidedAyah by remember { mutableStateOf(true) }
     var importMessage by remember { mutableStateOf("جارٍ تجهيز المصحف والتفسير لأول تشغيل…") }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
@@ -104,6 +105,7 @@ private fun TafsirApp() {
             val current = progress!!
             ayah = repository.browseAyah(current.currentSurah, current.currentAyah)
             surah = database.tafsirDao().getSurah(current.currentSurah)
+            isGuidedAyah = true
             tafsir = repository.tafsir(current.currentSurah, current.currentAyah)
             errorMessage = null
         } catch (error: Exception) {
@@ -122,9 +124,13 @@ private fun TafsirApp() {
         }
     }) { padding ->
         when (selected) {
-            0 -> HomeScreen(padding, ayah, surah, tafsir, progress, importMessage, errorMessage) {
+            0 -> HomeScreen(padding, ayah, surah, tafsir, progress, isGuidedAyah, importMessage, errorMessage) {
                 scope.launch {
-                    try { repository.completeCurrent(); refresh++ }
+                    try {
+                        check(isGuidedAyah) { "التصفح الحر لا يغيّر مسار القراءة اليومية." }
+                        repository.completeCurrent()
+                        refresh++
+                    }
                     catch (error: Exception) { errorMessage = error.message ?: "تعذر تسجيل الإكمال" }
                 }
             }
@@ -133,6 +139,7 @@ private fun TafsirApp() {
                     ayah = repository.browseAyah(s, a)
                     surah = database.tafsirDao().getSurah(s)
                     tafsir = repository.tafsir(s, a)
+                    isGuidedAyah = progress?.let { it.currentSurah == s && it.currentAyah == a } == true
                     selected = 0
                 }
             }
@@ -147,7 +154,7 @@ private fun TafsirApp() {
 private fun HomeScreen(
     padding: PaddingValues, ayah: AyahEntity?, surah: SurahEntity?,
     tafsir: List<TafsirTextEntity>, progress: ReadingProgressEntity?,
-    importMessage: String, errorMessage: String?, onComplete: () -> Unit
+    isGuidedAyah: Boolean, importMessage: String, errorMessage: String?, onComplete: () -> Unit
 ) {
     val prayerSchedule = remember { PrayerCalculator.schedule(LocalDate.now(), 32.4721, 44.4217, ZoneId.of("Asia/Baghdad"), PrayerSettings.hillaDefaults()) }
     val timeFormatter = remember { DateTimeFormatter.ofPattern("hh:mm a") }
@@ -163,10 +170,15 @@ private fun HomeScreen(
                     CircularProgressIndicator(color = Gold)
                     Text(importMessage, color = Color.White, textAlign = TextAlign.Center)
                 } else {
-                    Text("سورة " + (surah?.nameArabic ?: progress.currentSurah.toString()) + " · الآية " + progress.currentAyah, color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text("سورة " + (surah?.nameArabic ?: "—") + " · الآية " + (ayah?.ayahNumber ?: "—"), color = Color.White, fontWeight = FontWeight.SemiBold)
+                    Text(if (isGuidedAyah) "هذه آيتك ضمن مسار القراءة اليومي" else "تصفح حر — لا يؤثر في تقدمك اليومي", color = Color(0xFFDCE8DF), fontSize = 12.sp)
                     Text(ayah.textArabic, color = Color.White, fontSize = 25.sp, textAlign = TextAlign.Center, lineHeight = 44.sp)
                     Text("إنجاز اليوم: " + progress.completedToday + " / 5", color = Color(0xFFDCE8DF))
-                    Button(onClick = onComplete, colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Ink)) { Text("إكمال القراءة والانتقال للآية التالية") }
+                    Button(
+                        onClick = onComplete,
+                        enabled = isGuidedAyah && progress.completedToday < 5 && !progress.journeyCompleted,
+                        colors = ButtonDefaults.buttonColors(containerColor = Gold, contentColor = Ink)
+                    ) { Text(if (!isGuidedAyah) "العودة إلى آيتك اليومية لإكمال القراءة" else if (progress.completedToday >= 5) "اكتمل ورد اليوم" else "إكمال القراءة والانتقال للآية التالية") }
                 }
             }
         }
