@@ -16,7 +16,7 @@ object TabariSummary {
     private val explanatoryTerms = listOf("يعني", "أي", "معناه", "والمراد", "والمقصود", "بيان", "يريد بقوله", "يدل على", "في قوله", "قوله تعالى", "المعنى", "معنى الآية", "تأويل قوله", "معنى ذلك", "فإن معنى", "بيان ذلك", "ذكر الله", "أمر الله", "نهى الله")
     // These openings normally continue the preceding explanation. Keep them only
     // when they are immediately adjacent to a selected explanatory sentence.
-    private val continuationLead = Regex("""^(?:وهو|وهي|وهذا|وهذه|وذلك|فذلك|فهذا|فإن|لأن|كما|وبذلك|وعليه|ومن هنا|وفي ذلك|إذ|حيث|كذلك|أيضا)(?:\s|$)""")
+    private val continuationLead = Regex("""^(?:وهو|وهي|فإن|لأن|كما|وبذلك|وعليه|ومن هنا|وفي ذلك|إذ|حيث|كذلك|أيضا)(?:\s|$)""")
 
     fun summarize(source: String, maxWords: Int = MAX_WORDS): String {
         require(maxWords in 1..MAX_WORDS) { "Summary limit must be between 1 and 500 words." }
