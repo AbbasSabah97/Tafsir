@@ -1,136 +1,67 @@
-# مصادر المحتوى — Tafsir
+# Sources and ingestion decision — Tafsir
 
-## 1. نص القرآن
+## Product decision
+- The only commentary source in the app is **Tafsir al-Tabari (Jami' al-Bayan)**.
+- Quran text remains a separate component (Tanzil, Hafs) and must remain verbatim.
+- No other tafsir may be imported from either supplied site.
 
-**المصدر المعتمد:** Tanzil Quran Text، الرسم العثماني، رواية حفص.
+## Source A — King Saud University e-Mushaf (Ayat)
+User-supplied URLs:
+- Sample page: https://quran.ksu.edu.sa/tafseer/tabary/sura1-aya1.html
+- Tafsir index: https://quran.ksu.edu.sa/tafseer/tabary/
 
-- صفحة التنزيل الرسمية: https://tanzil.net/download/
-- شروط الاستخدام: https://tanzil.net/docs/text_license
-- يسمح Tanzil باستخدام النص في التطبيقات بشرط نقله حرفياً دون تغيير، مع ذكر Tanzil بوضوح وإضافة رابط tanzil.net.
-- يُحفظ إشعار الحقوق والترخيص مع نسخة النص داخل التطبيق.
+### Inspection results
+- The sample page was opened and inspected directly.
+- It contains the surah/ayah navigation, identifies the displayed commentary as **الطبري - Al-Tabari**, and shows the commentary text for Al-Fatiha 1.
+- The page exposes navigation for all 114 surahs and links for the ayahs of the selected surah.
+- The sample page also exposes selectors for other tafsirs. The app importer must select the Tabari section only and must never import the other selectors.
+- The KSU Ayat project information page credits different external sources for Quran images, Quran text/translations, tafsir, and recitations. This matters: KSU is a presentation/aggregation point, not necessarily the copyright owner of every underlying content item.
+- The Ayat app privacy/copyright page states that the app's intellectual property belongs to King Saud University and describes a limited license for distribution of the Ayat app. It does **not** establish permission to copy its tafsir corpus into a separate third-party APK.
 
-## 2. التفسير الوحيد
+### Technical assessment
+This is the best of the two supplied URLs for direct per-ayah comparison and validating the rendered Tabari section. The inspected page confirms that the text is present and readable in HTML. However, no explicit blanket license for downloading and repackaging all tafsir text was found on the inspected pages.
 
-**العمل المعتمد:** جامع البيان عن تأويل آي القرآن — محمد بن جرير الطبري (ت 310 هـ).
-
-### مرشح رقمي أولي
-
-OpenITI يسجل العمل تحت المعرّف:
-
-`0310Tabari.JamicBayan`
-
-مصادر الفهرسة:
-- OpenITI repository / author period: https://github.com/OpenArabic/0200AH
-- شرح طريقة العثور على النص وتنزيل ملف النسخة: https://openiti.org/documentation/
-- قائمة النصوص بحسب عدد الكلمات: https://alraqmiyyat.github.io/OpenITI_books_by_length/
-
-تذكر قائمة OpenArabic نسخة بعدد يقارب 2,850,544 كلمة، بينما تعرض قائمة OpenITI أخرى قرابة 3,041,268 كلمة. هذا الاختلاف يعني أن علينا تثبيت **معرّف النسخة (version URI) وطبعتها** قبل الاستيراد؛ لا يكفي اسم العمل وحده.
-
-### ضوابط الاعتماد قبل إدخال النص
-
-1. تنزيل ملف النص الكامل وملف metadata الخاص بالنسخة المختارة.
-2. تحديد الطبعة التي نُسخ عنها النص ومصدره الرقمي.
-3. التأكد من أن النسخة تحتوي التفسير كاملاً، لا مقتطفات أو أجزاء ناقصة.
-4. فحص بنية العناوين والفواصل وعلامات الآيات، وعدم افتراض أن النص مفصول آيةً بآية.
-5. بناء أداة ربط بين مقاطع التفسير والآيات، مع إبقاء النص الأصلي دون إعادة صياغة.
-6. مراجعة عينات من أول المصحف ووسطه وآخره مقابل الطبعة المعتمدة.
-7. تسجيل URI والنسخة وتاريخ التنزيل وبصمة SHA-256 في سجل البيانات.
-
-OpenITI يوضح أن نصوصه مستمدة من مجموعات رقمية مختلفة، وأن جودة النصوص تختلف، كما أن بعض النصوص قد تكون ناتجة عن OCR. لذلك لا نعتمد النص آلياً دون فحص.
-
-## 3. حالة الإدماج
-
-- [x] اعتماد تفسير الطبري مصدراً وحيداً.
-- [x] تحديد OpenITI مرشحاً أولياً لنسخة نصية قابلة للمعالجة.
-- [ ] تثبيت النسخة والطبعة النهائية.
-- [ ] تنزيل النص الكامل وفحصه.
-- [ ] تقسيم النص وربطه بالآيات والتحقق من التغطية.
-- [ ] استيراد القرآن والتفسير إلى قاعدة Room.
-- [ ] اختبار البحث والعرض دون إنترنت.
-
-## 4. ملاحظة الحجم
-
-يذكر فهرس OpenITI أن النص المرشح يتراوح بين نحو 2.85 و3.04 مليون كلمة بحسب النسخة/الإحصاء. حجم ملف النص النهائي وقاعدة البيانات لا يمكن تأكيدهما قبل تنزيل النسخة المختارة وقياسها. أما ملفات PDF المصورة فقد تكون أكبر بكثير، لذا يفضّل إدماج نص UTF-8 موثوق بدلاً من تضمين مجلدات PDF كاملة.
-
-
-## 5. مصدر بديل مرشح: QuranIslam Tafsir
-
-رابط الموقع الذي اقترحه المستخدم:
+## Source B — QuranIslam tafsir site and repository
+User-supplied URL:
 - https://quranislam.github.io/tafsir/
-- المستودع المرتبط: https://github.com/QuranIslam/tafsir
-
-### ما تم التحقق منه
-
-- صفحة الموقع تصف نفسها بأنها موسوعة للمصحف مع التفسير الميسر وتفسير الطبري وابن كثير، وتعرض فهرس السور الـ114.
-- الصفحة تعرض رابطاً لتنزيل تفسير ابن جرير الطبري بصيغة PDF عبر Internet Archive.
-- المستودع يحتوي ملفات HTML مفهرسة حسب السورة والآية، وملف `quran.json` بحجم معروض 2.34 MB.
-- فحص `sura1-aya1.html` يثبت وجود قسم مستقل بعنوان «تفسير ابن جرير الطبري»، ويمكن تمييز بداية قسمه عن أقسام التفاسير الأخرى في الصفحة.
-- ملف HTML نفسه يضم أيضاً التفسير الميسر وابن كثير وترجمة إنجليزية، ولذلك لا يجوز استيراد الصفحة كاملة إلى التطبيق؛ يجب استخراج قسم الطبري فقط بعد التحقق من بنية جميع الملفات.
-- صفحة المستودع لا تعرض ملف LICENSE، وREADME يقتصر على وصف قصير للمشروع. لذلك لم يثبت من المستودع وحده إذن صريح بإعادة استخدام وإعادة توزيع النصوص أو الصور أو الملفات.
-
-### قرار الاستخدام في تطبيق Tafsir
-
-يُعتمد هذا الرابط **كمصدر تقني مرشح لاستخراج نسخة الطبري وفحصها**، وليس بعدُ كإثبات نهائي لحقوق إعادة الاستخدام. وبما أن التطبيق شخصي وغير منشور، يمكن استخدام الموقع مرجعاً للقراءة والمقارنة، لكن تضمين محتواه محلياً يظل خاضعاً لحقوق النص والنسخة الرقمية وشروط المصدر.
-
-قبل إدخال البيانات:
-1. استخراج قسم الطبري وحده من ملفات الآيات.
-2. التحقق من وجود تغطية كاملة للقرآن وعدم فقدان صفحات أو مقاطع.
-3. تحديد مصدر الطبعة التي نُقل عنها النص ومطابقتها مع PDF المشار إليه.
-4. فحص علامات بداية ونهاية كل قسم حتى لا تختلط نصوص التفاسير الثلاثة.
-5. طلب إذن صاحب المستودع/الموقع أو العثور على ترخيص واضح يغطي ملفات المحتوى.
-6. تسجيل رابط الملف الأصلي وبصمة SHA-256 لكل حزمة مستوردة.
-
-مصادر الفحص:
-- https://quranislam.github.io/tafsir/
+Repository:
 - https://github.com/QuranIslam/tafsir
-- https://github.com/QuranIslam/tafsir/blob/main/sura1-aya1.html
-- https://github.com/QuranIslam/tafsir/blob/main/quran.json
 
-## 6. تحديث حالة المصدر
+### Inspection results
+- The site describes a Quran index with Tafsir al-Tabari, Tafsir Ibn Kathir, and al-Tafsir al-Muyassar; it is not a Tabari-only corpus.
+- The repository contains per-surah/per-ayah HTML pages and a Quran data file.
+- The inspected `sura1-aya1.html` contains more than one tafsir section. Extraction must isolate the Tabari section by its explicit heading and boundaries; importing the whole HTML would violate the product requirement.
+- The root README only gives a short project description. No root `LICENSE` or `LICENSE.txt` was found in the repository paths checked. Thus the repository does not currently provide an explicit reuse license for the content.
 
-- [x] فحص واجهة الموقع والتأكد من عرض تفسير الطبري.
-- [x] فحص نموذج HTML للفاتحة/الآية 1 والتأكد من وجود قسم مستقل للطبري.
-- [x] تحديد أن المستودع لا يعرض ملف LICENSE في المسار الجذري الذي تم فحصه.
-- [ ] التحقق من اكتمال جميع ملفات الآيات ومطابقة النسخة.
-- [ ] توثيق الطبعة وحقوق المحتوى أو الحصول على إذن مناسب.
-- [ ] استخراج بيانات الطبري فقط واستيرادها بعد التدقيق.
+### Technical assessment
+Useful as a second cross-check and possible data-structure reference. It is not a confirmed redistribution source until the content provenance and permission are clarified.
 
+## Implementation decision
+1. Use KSU Ayat as the primary **reference for per-ayah verification**.
+2. Use QuranIslam as a secondary comparison source, never as a reason to import its other tafsirs.
+3. Keep the content importer separate from the Android app. It must:
+   - accept only the Tabari content section;
+   - preserve the source wording and punctuation;
+   - store surah/ayah identifiers and source URL;
+   - detect missing, duplicate, or empty ayah records;
+   - produce a manifest containing source, retrieval date, record counts, and SHA-256 hashes.
+4. Do not mark the offline corpus complete until all expected records are present and the full set has been checked against source navigation.
+5. The supplied websites do not, based on the pages/repository metadata inspected, establish a clear blanket license for repackaging the complete text. The fact that the app is for personal use does not itself document permission. Before committing a copied corpus to the app repository or distributing an APK containing it, obtain the relevant rights/permission or identify a source whose license explicitly covers the intended local copy.
 
-## 7. المصدر الأساسي المقترح: مشروع المصحف الإلكتروني بجامعة الملك سعود (آيات)
+## Current status
+- [x] Inspect KSU sample page and confirm Tabari text is displayed.
+- [x] Confirm KSU page has surah/ayah navigation.
+- [x] Inspect QuranIslam homepage and sample per-ayah HTML.
+- [x] Check QuranIslam root README and root license paths; no explicit license found in those paths.
+- [x] Confirm both supplied sources include or expose content beyond Tabari, requiring strict filtering.
+- [ ] Establish provenance/permission for the complete Tabari corpus.
+- [ ] Build and run the full-corpus extractor.
+- [ ] Verify coverage for all 114 surahs and all ayahs, including exceptional basmala handling.
+- [ ] Import approved corpus into Room.
+- [ ] Connect reader, tafsir, browsing, favorites, history, and progress UI.
+- [ ] Integrate prayer calculation and five reminders.
+- [ ] Run CI and install/test on Android 11 device.
+- [ ] Publish final APK artifact.
 
-الرابط الذي حدده المستخدم:
-- نموذج تفسير الطبري للفاتحة/الآية 1: https://quran.ksu.edu.sa/tafseer/tabary/sura1-aya1.html
-- فهرس تفسير الطبري: https://quran.ksu.edu.sa/tafseer/tabary/
-
-### ما تم التحقق منه مباشرة
-
-- الصفحة تعرض نص الآية وقسم تفسير الطبري، مع عناوين تفسيرية ونصوص الروايات.
-- واجهة التفسير تتضمن روابط السور الـ114 وروابط الآيات ضمن السورة، وتتيح التنقل بين الآيات.
-- صيغة الرابط متاحة للآية المحددة، كما توجد صفحة فهرس للتفسير.
-- صفحة «حول المشروع» في موقع الجامعة تنسب تطوير مشروع المصحف الإلكتروني «آيات» إلى عمادة التعاملات الإلكترونية والاتصالات بجامعة الملك سعود، وتشكر مواقع أخرى على مصادر صور المصحف والنص القرآني والتفاسير. هذا يعني أن صفحة الجامعة نفسها ليست بالضرورة مالكة كل مكونات المحتوى.
-- لم أعثر في الصفحات التي فُحصت على ترخيص صريح يجيز تنزيل جميع نصوص تفسير الطبري وإعادة تضمينها في تطبيق مستقل.
-
-### قرار الاعتماد
-
-يكون موقع جامعة الملك سعود **المرجع الأول لفحص النص ومقارنة العرض والتقسيم حسب الآية**. ولا يتم نسخ المحتوى آلياً بالجملة أو تضمينه داخل APK قبل التحقق من إذن إعادة الاستخدام أو من مصدر نصي أصلي مرخص للنسخة نفسها.
-
-خطة التنفيذ التقنية:
-1. استخدام صفحات الموقع كمرجع تحقق للآية/التفسير.
-2. فحص نمط التنقل لكل السور والآيات وتوثيق أي استثناءات.
-3. تحديد مصدر طبعة الطبري التي يعرضها الموقع، إن أمكن.
-4. بناء مستورد منفصل لاستخراج محتوى الطبري فقط، مع استبعاد أي تفسير آخر.
-5. مطابقة عينة من النص المستخرج حرفياً مع صفحات الموقع، ثم مراجعة التغطية والفواصل.
-6. الاحتفاظ ببيانات المصدر والإصدار وحقوق الاستخدام داخل حزمة المحتوى.
-
-مصادر:
-- https://quran.ksu.edu.sa/tafseer/tabary/sura1-aya1.html
-- https://quran.ksu.edu.sa/tafseer/tabary/
-- https://quran.ksu.edu.sa/index.php?l=ar
-
-## 8. ترتيب المصادر المعتمد في التطوير
-
-1. **جامعة الملك سعود – آيات:** المرجع الأول للتحقق من نص الطبري وطريقة تقسيمه وعرضه حسب الآية.
-2. **QuranIslam:** مرجع ثانوي للمقارنة واختبار اكتمال التغطية، مع استخراج قسم الطبري فقط عند ثبوت صلاحية الاستخدام.
-3. **OpenITI:** مصدر بديل للعثور على نسخة نصية وبيانات طبعتها، ولا يُستبدل به المصدر الأساسي إلا بعد مقارنة النسخة وتوثيقها.
-
-لا يُعامل أي من هذه المواقع تلقائياً كترخيص لإعادة توزيع كامل المحتوى. الاستخدام الشخصي لا يثبت وحده أن شروط النسخ والتخزين المحلي قد استوفيت.
+## Important release note
+A successful Gradle build is not evidence that the corpus is complete or that the app's end-to-end behavior has been tested on a phone. Release status must separately report source verification, corpus validation, unit tests, APK build, and device testing.
