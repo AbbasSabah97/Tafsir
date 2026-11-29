@@ -52,7 +52,10 @@ class ReadingProgressPolicy(private val catalog: SurahCatalog) {
         }
 
         if (nextCount >= 5) {
-            return CompletionResult.DailyGoalReached(progress.copy(completedToday = 5), completed)
+            return CompletionResult.DailyGoalReached(
+                progress.copy(currentAyah = nextAyah(completed), completedToday = 5),
+                completed
+            )
         }
 
         return CompletionResult.Advanced(
