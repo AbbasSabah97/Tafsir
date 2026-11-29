@@ -104,32 +104,58 @@ def expand_local_ayah_range(value: str, surah: int):
     return result
 
 
+def _add_content_item(item, out, surah=None):
+    """Add one Quranpedia content fragment using its documented ayah range."""
+    if not isinstance(item, dict):
+        return
+    text = item.get("text")
+    refs = item.get("ayahs")
+    if not isinstance(text, str) or not text.strip() or not isinstance(refs, str):
+        return
+    references = expand_ayah_range(refs) if ":" in refs else (
+        expand_local_ayah_range(refs, surah) if surah is not None else set()
+    )
+    for ref in references:
+        parts = out.setdefault(ref, [])
+        if text.strip() not in parts:
+            parts.append(text.strip())
+
+
 def collect_tafsir(node, out):
-    """Read Quranpedia dump schema: root.ayahs[] -> content[] -> text/ayahs."""
+    """Read Quranpedia's documented /v1/ayah/{s}/{a}/book/{id} dump schema.
+
+    The official per-book dump is an object with book metadata and a top-level
+    content[] array. Each content item contains text and an ayahs range such
+    as '1:1-1:7'. Retain support for the older nested ayahs[] representation.
+    """
     if isinstance(node, dict):
+        book = node.get("book")
+        if isinstance(book, dict) and book.get("id") not in (None, 4):
+            raise ValueError(f"Unexpected Quranpedia book id: {book.get('id')}; expected Tabari book 4")
+        content = node.get("content")
+        if isinstance(content, list):
+            for item in content:
+                _add_content_item(item, out)
+            return
         rows = node.get("ayahs")
-        if not isinstance(rows, list):
-            raise ValueError("Quranpedia dump is missing the expected root ayahs[] array")
-        for row in rows:
-            if not isinstance(row, dict):
-                continue
-            surah = row.get("surah")
-            if not isinstance(surah, int) or not 1 <= surah <= 114:
-                continue
-            content_items = row.get("content")
-            if not isinstance(content_items, list):
-                continue
-            for item in content_items:
-                if not isinstance(item, dict):
+        if isinstance(rows, list):
+            for row in rows:
+                if not isinstance(row, dict):
                     continue
-                text = item.get("text")
-                refs = item.get("ayahs")
-                if not isinstance(text, str) or not text.strip() or not isinstance(refs, str):
+                surah = row.get("surah")
+                if not isinstance(surah, int) or not 1 <= surah <= 114:
                     continue
-                for ref in expand_local_ayah_range(refs, surah):
-                    parts = out.setdefault(ref, [])
-                    if text.strip() not in parts:
-                        parts.append(text.strip())
+                content_items = row.get("content")
+                if isinstance(content_items, list):
+                    for item in content_items:
+                        _add_content_item(item, out, surah)
+            return
+        raise ValueError("Quranpedia dump has neither documented content[] nor legacy ayahs[]")
+    if isinstance(node, list):
+        for item in node:
+            _add_content_item(item, out)
+        return
+    raise ValueError(f"Unsupported Quranpedia dump root: {type(node).__name__}")
 
 def main():
     form = urllib.parse.urlencode({
@@ -162,8 +188,12 @@ def main():
         raise ValueError("Could not recognize Quranpedia book-4 content schema; refusing to package unparsed tafsir.")
     entries = [{"surah":s,"ayah":a,"text":"\n\n".join(parts)}
                for (s,a),parts in sorted(tafsir.items())]
+    expected_ayahs = sum(AYAH_COUNTS)
     if len(entries) < 5000:
+        covered_surahs = len({entry["surah"] for entry in entries})
+        print(f"Tabari diagnostic: {len(entries)} ayah references across {covered_surahs} surahs; expected Quran total {expected_ayahs}.", flush=True)
         raise ValueError(f"Tabari ayah coverage unexpectedly low: {len(entries)}; refusing partial import.")
+    print(f"Tabari coverage: {len(entries)}/{expected_ayahs} ayah references.", flush=True)
     meta = {
         "source":"Quranpedia / OsoulCenter",
         "bookId":4,
