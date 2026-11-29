@@ -15,6 +15,8 @@ interface TafsirDao {
     @Query("SELECT * FROM ayahs WHERE surahNumber=:surah AND ayahNumber=:ayah") suspend fun getAyah(surah: Int, ayah: Int): AyahEntity?
     @Query("SELECT COUNT(*) FROM ayahs") suspend fun countAyahs(): Int
     @Query("SELECT COUNT(*) FROM tafsir_texts WHERE sourceId='tabari_jamic_bayan'") suspend fun countTabariEntries(): Int
+    /** Counts Quran ayahs that do not have a non-empty Tabari row at the exact same reference. */
+    @Query("""SELECT COUNT(*) FROM ayahs a LEFT JOIN tafsir_texts t ON t.sourceId='tabari_jamic_bayan' AND t.surahNumber=a.surahNumber AND t.ayahNumber=a.ayahNumber WHERE t.surahNumber IS NULL OR TRIM(t.text) = ''""") suspend fun countAyahsWithoutTabari(): Int
     @Query("SELECT * FROM tafsir_sources WHERE id=:sourceId") suspend fun getTafsirSource(sourceId: String): TafsirSourceEntity?
     @Query("SELECT * FROM tafsir_sources WHERE id='tabari_jamic_bayan'") suspend fun getTafsirSources(): List<TafsirSourceEntity>
     @Query("SELECT * FROM tafsir_texts WHERE sourceId='tabari_jamic_bayan' AND surahNumber=:surah AND ayahNumber=:ayah") suspend fun getTafsir(surah: Int, ayah: Int): List<TafsirTextEntity>
