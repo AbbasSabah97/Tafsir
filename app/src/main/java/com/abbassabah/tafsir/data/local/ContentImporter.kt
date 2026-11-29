@@ -60,13 +60,25 @@ object ContentImporter {
                 textArabic = item.getString("text")
             )
         }
-        val seenTafsirReferences = HashSet<Pair<Int, Int>>()\n        val tafsirTexts = (0 until tafsirArray.length()).map { index ->
+        val seenTafsirReferences = HashSet<Pair<Int, Int>>()
+        val tafsirTexts = (0 until tafsirArray.length()).map { index ->
             val item = tafsirArray.getJSONObject(index)
+            val surahNumber = item.getInt("surah")
+            val ayahNumber = item.getInt("ayah")
+            require(surahNumber in 1..114) { "Invalid Tabari surah: $surahNumber" }
+            require(ayahNumber in 1..surahs[surahNumber - 1].ayahCount) {
+                "Invalid Tabari ayah reference: $surahNumber:$ayahNumber"
+            }
+            require(seenTafsirReferences.add(surahNumber to ayahNumber)) {
+                "Duplicate Tabari mapping: $surahNumber:$ayahNumber"
+            }
+            val text = item.getString("text")
+            require(text.isNotBlank()) { "Empty Tabari passage: $surahNumber:$ayahNumber" }
             TafsirTextEntity(
                 sourceId = TafsirCatalog.TABARI_SOURCE_ID,
-                surahNumber = item.getInt("surah"),
-                ayahNumber = item.getInt("ayah"),
-                text = item.getString("text"),
+                surahNumber = surahNumber,
+                ayahNumber = ayahNumber,
+                text = text,
                 edition = "Quranpedia dump ${tafsirMeta.getString("version")} · book ${tafsirMeta.getInt("bookId")}"
             )
         }
