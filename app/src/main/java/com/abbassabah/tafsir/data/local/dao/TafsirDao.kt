@@ -1,25 +1,30 @@
 package com.abbassabah.tafsir.data.local.dao
+
 import androidx.room.*
 import com.abbassabah.tafsir.data.local.entity.*
-@Dao interface TafsirDao {
- @Query("SELECT * FROM surahs ORDER BY number") suspend fun getSurahs():List<SurahEntity>
- @Query("SELECT * FROM surahs WHERE number=:number") suspend fun getSurah(number:Int):SurahEntity?
- @Query("SELECT * FROM ayahs WHERE surahNumber=:surah ORDER BY ayahNumber") suspend fun getAyahs(surah:Int):List<AyahEntity>
- @Query("SELECT * FROM ayahs WHERE surahNumber=:surah AND ayahNumber=:ayah") suspend fun getAyah(surah:Int,ayah:Int):AyahEntity?
- @Query("SELECT * FROM tafsir_sources ORDER BY title") suspend fun getTafsirSources():List<TafsirSourceEntity>
- @Query("SELECT * FROM tafsir_texts WHERE surahNumber=:surah AND ayahNumber=:ayah ORDER BY sourceId") suspend fun getTafsir(surah:Int,ayah:Int):List<TafsirTextEntity>
- @Query("SELECT * FROM reading_progress WHERE id=1") suspend fun getProgress():ReadingProgressEntity?
- @Insert(onConflict=OnConflictStrategy.REPLACE) suspend fun saveProgress(progress:ReadingProgressEntity)
- @Insert(onConflict=OnConflictStrategy.IGNORE) suspend fun addCompletedAyah(item:CompletedAyahEntity):Long
- @Query("SELECT * FROM completed_ayahs ORDER BY completedAtEpochMillis DESC") suspend fun getHistory():List<CompletedAyahEntity>
- @Query("SELECT COUNT(*) FROM completed_ayahs WHERE completedDate=:date") suspend fun completedCountForDate(date:String):Int
- @Query("SELECT COUNT(*) FROM completed_ayahs") suspend fun totalCompletedCount():Int
- @Insert(onConflict=OnConflictStrategy.REPLACE) suspend fun addFavorite(item:FavoriteEntity)
- @Query("DELETE FROM favorites WHERE surahNumber=:surah AND ayahNumber=:ayah") suspend fun removeFavorite(surah:Int,ayah:Int)
- @Query("SELECT * FROM favorites ORDER BY createdAtEpochMillis DESC") suspend fun getFavorites():List<FavoriteEntity>
- @Query("SELECT EXISTS(SELECT 1 FROM favorites WHERE surahNumber=:surah AND ayahNumber=:ayah)") suspend fun isFavorite(surah:Int,ayah:Int):Boolean
- @Insert(onConflict=OnConflictStrategy.REPLACE) suspend fun saveReminder(item:ReminderSettingEntity)
- @Query("SELECT * FROM reminder_settings ORDER BY prayerKey") suspend fun getReminders():List<ReminderSettingEntity>
- @Insert(onConflict=OnConflictStrategy.REPLACE) suspend fun saveSetting(item:AppSettingEntity)
- @Query("SELECT value FROM app_settings WHERE settingKey=:key") suspend fun getSetting(key:String):String?
+
+@Dao
+interface TafsirDao {
+    @Query("SELECT * FROM surahs ORDER BY number") suspend fun getSurahs(): List<SurahEntity>
+    @Query("SELECT * FROM surahs WHERE number=:number") suspend fun getSurah(number: Int): SurahEntity?
+    @Query("SELECT * FROM ayahs WHERE surahNumber=:surah ORDER BY ayahNumber") suspend fun getAyahs(surah: Int): List<AyahEntity>
+    @Query("SELECT * FROM ayahs WHERE surahNumber=:surah AND ayahNumber=:ayah") suspend fun getAyah(surah: Int, ayah: Int): AyahEntity?
+    @Query("SELECT * FROM tafsir_sources ORDER BY title") suspend fun getTafsirSources(): List<TafsirSourceEntity>
+    @Query("SELECT * FROM tafsir_texts WHERE surahNumber=:surah AND ayahNumber=:ayah ORDER BY sourceId") suspend fun getTafsir(surah: Int, ayah: Int): List<TafsirTextEntity>
+    @Query("SELECT * FROM reading_progress WHERE id=1") suspend fun getProgress(): ReadingProgressEntity?
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun saveProgress(progress: ReadingProgressEntity)
+    @Insert(onConflict = OnConflictStrategy.IGNORE) suspend fun addCompletedAyah(item: CompletedAyahEntity): Long
+    @Query("SELECT * FROM completed_ayahs ORDER BY completedAtEpochMillis DESC") suspend fun getHistory(): List<CompletedAyahEntity>
+    @Query("SELECT * FROM completed_ayahs WHERE journeyNumber=:journey ORDER BY completedAtEpochMillis DESC LIMIT 1") suspend fun getLastCompletion(journey: Int): CompletedAyahEntity?
+    @Query("DELETE FROM completed_ayahs WHERE id=:id") suspend fun deleteCompletion(id: Long)
+    @Query("SELECT COUNT(*) FROM completed_ayahs WHERE completedDate=:date") suspend fun completedCountForDate(date: String): Int
+    @Query("SELECT COUNT(*) FROM completed_ayahs") suspend fun totalCompletedCount(): Int
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun addFavorite(item: FavoriteEntity)
+    @Query("DELETE FROM favorites WHERE surahNumber=:surah AND ayahNumber=:ayah") suspend fun removeFavorite(surah: Int, ayah: Int)
+    @Query("SELECT * FROM favorites ORDER BY createdAtEpochMillis DESC") suspend fun getFavorites(): List<FavoriteEntity>
+    @Query("SELECT EXISTS(SELECT 1 FROM favorites WHERE surahNumber=:surah AND ayahNumber=:ayah)") suspend fun isFavorite(surah: Int, ayah: Int): Boolean
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun saveReminder(item: ReminderSettingEntity)
+    @Query("SELECT * FROM reminder_settings ORDER BY prayerKey") suspend fun getReminders(): List<ReminderSettingEntity>
+    @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun saveSetting(item: AppSettingEntity)
+    @Query("SELECT value FROM app_settings WHERE settingKey=:key") suspend fun getSetting(key: String): String?
 }
