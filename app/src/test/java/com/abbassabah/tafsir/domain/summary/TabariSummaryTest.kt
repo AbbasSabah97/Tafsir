@@ -45,6 +45,16 @@ class TabariSummaryTest {
         assertFalse(summary.contains("كلام تمهيدي"))
     }
 
+    @Test fun includesGrammaticalContinuationBesideMeaningSentence() {
+        val source = "يعني بذلك إخلاص العبادة لله وحده. " +
+            "وهو صرف الدعاء والطاعة لله تعالى دون سواه. " +
+            "ثم ينتقل النص إلى خبر تاريخي لا يتصل بالشرح."
+        val summary = TabariSummary.summarize(source)
+        assertTrue(summary.contains("إخلاص العبادة"))
+        assertTrue(summary.contains("صرف الدعاء والطاعة"))
+        assertFalse(summary.contains("خبر تاريخي"))
+    }
+
     @Test fun neverExceedsFiveHundredWords() {
         val source = (1..900).joinToString(" ") { index ->
             "يعني بيان المعنى المقصود من الآية رقم $index الكريمة."
@@ -111,7 +121,6 @@ class TabariSummaryTest {
         assertFalse(summary.contains("المحقق"))
         assertFalse(summary.contains("صفحة 20"))
     }
-
 
     @Test fun keepsProphetAndNarrativeSubjectsAfterAn() {
         val source = "يعني خبراً عن موسى عليه السلام مع فرعون وما جرى بينهما. " +
