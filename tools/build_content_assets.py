@@ -81,19 +81,55 @@ def expand_ayah_range(value: str):
             result.update((s, n) for n in range(a, end_a+1))
     return result
 
+def expand_local_ayah_range(value: str, surah: int):
+    """Parse Quranpedia's content.ayahs values, which are local to the
+    containing surah (for example '1', '1-7', or comma-separated ranges)."""
+    result = set()
+    for token in re.split(r"[,،;]", value or ""):
+        token = token.strip()
+        if not token:
+            continue
+        # Some dump revisions may use fully-qualified references.
+        full = expand_ayah_range(token)
+        if full:
+            result.update((s, a) for s, a in full if s == surah)
+            continue
+        m = re.fullmatch(r"(\\d{1,3})(?:\\s*-\\s*(\\d{1,3}))?", token)
+        if not m:
+            continue
+        start = int(m.group(1))
+        end = int(m.group(2)) if m.group(2) else start
+        if 1 <= surah <= 114 and 1 <= start <= end <= AYAH_COUNTS[surah - 1]:
+            result.update((surah, a) for a in range(start, end + 1))
+    return result
+
+
 def collect_tafsir(node, out):
-    if isinstance(node, list):
-        for item in node: collect_tafsir(item, out)
-    elif isinstance(node, dict):
-        # Official dump follows the API's book/content schema.
-        text = node.get("text")
-        ayahs = node.get("ayahs")
-        if isinstance(text, str) and text.strip() and isinstance(ayahs, str):
-            for s, a in expand_ayah_range(ayahs):
-                out.setdefault((s,a), []).append(text.strip())
-        for key, value in node.items():
-            if key not in {"text"}:
-                collect_tafsir(value, out)
+    """Read Quranpedia dump schema: root.ayahs[] -> content[] -> text/ayahs."""
+    if isinstance(node, dict):
+        rows = node.get("ayahs")
+        if not isinstance(rows, list):
+            raise ValueError("Quranpedia dump is missing the expected root ayahs[] array")
+        for row in rows:
+            if not isinstance(row, dict):
+                continue
+            surah = row.get("surah")
+            if not isinstance(surah, int) or not 1 <= surah <= 114:
+                continue
+            content_items = row.get("content")
+            if not isinstance(content_items, list):
+                continue
+            for item in content_items:
+                if not isinstance(item, dict):
+                    continue
+                text = item.get("text")
+                refs = item.get("ayahs")
+                if not isinstance(text, str) or not text.strip() or not isinstance(refs, str):
+                    continue
+                for ref in expand_local_ayah_range(refs, surah):
+                    parts = out.setdefault(ref, [])
+                    if text.strip() not in parts:
+                        parts.append(text.strip())
 
 def main():
     form = urllib.parse.urlencode({
