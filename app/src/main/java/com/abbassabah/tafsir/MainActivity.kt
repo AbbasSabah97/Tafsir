@@ -419,6 +419,10 @@ private fun SettingsScreen(padding: PaddingValues) {
             status = "أدخل خط عرض بين -90 و90 وخط طول بين -180 و180."
             return
         }
+        if (offsets.values.any { value -> value.toIntOrNull() == null || value.toInt() !in -180..180 }) {
+            status = "أدخل تصحيحاً صحيحاً بين -180 و180 دقيقة لكل صلاة."
+            return
+        }
         prefs.edit().putString("city_id", cityId).putString("method", method)
             .putString("custom_latitude", latitude.trim()).putString("custom_longitude", longitude.trim())
             .putBoolean("use_custom_location", useCustomLocation).apply {
